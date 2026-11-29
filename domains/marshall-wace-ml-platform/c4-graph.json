@@ -1,0 +1,827 @@
+{
+  "title": "Quant ML Platform",
+  "levels": {
+    "L1": {
+      "name": "System Context",
+      "description": "Who uses the ML platform and which firm-wide systems it sits between. Double-click a system to zoom into its containers."
+    },
+    "L2": {
+      "name": "Containers",
+      "description": "The deployable building blocks. Dashed nodes are context from outside this boundary."
+    },
+    "L3": {
+      "name": "Components",
+      "description": "Internals of a container: where the hard engineering and the interview questions live."
+    }
+  },
+  "nodes": [
+    {
+      "id": "quant-researcher",
+      "label": "Quant Researchers",
+      "level": "L1",
+      "kind": "person",
+      "description": "Build and validate predictive signals and models; the platform's primary customers.",
+      "priority": 2,
+      "tags": [
+        "users"
+      ]
+    },
+    {
+      "id": "ml-platform-engineer",
+      "label": "ML Platform Engineers",
+      "level": "L1",
+      "kind": "person",
+      "description": "Build and run the GPU platform: scheduling, clusters, tooling, reliability. (This is you.)",
+      "priority": 2,
+      "tags": [
+        "users"
+      ]
+    },
+    {
+      "id": "pm-trader",
+      "label": "Portfolio Managers & Traders",
+      "level": "L1",
+      "kind": "person",
+      "description": "Consume signals; own portfolio construction, risk and execution decisions.",
+      "tags": [
+        "users"
+      ]
+    },
+    {
+      "id": "ml-platform",
+      "label": "ML Research & Training Platform",
+      "level": "L1",
+      "kind": "system",
+      "description": "Shared GPU compute, data access, training, evaluation and model serving for research.",
+      "tech": "K8s \u00b7 Slurm \u00b7 PyTorch",
+      "priority": 3,
+      "tags": [
+        "core"
+      ]
+    },
+    {
+      "id": "data-platform",
+      "label": "Market & Alt Data Platform",
+      "level": "L1",
+      "kind": "system",
+      "description": "Ingests, normalises and stores market, fundamental and alternative data with PIT history.",
+      "tech": "KDB+ \u00b7 Parquet \u00b7 Iceberg",
+      "priority": 2
+    },
+    {
+      "id": "trading-stack",
+      "label": "Portfolio, Risk & Execution",
+      "level": "L1",
+      "kind": "system",
+      "description": "Portfolio construction/optimisation, risk models, OMS/EMS and post-trade TCA.",
+      "priority": 1
+    },
+    {
+      "id": "alpha-capture",
+      "label": "Alpha Capture (TOPS-style)",
+      "level": "L1",
+      "kind": "system",
+      "description": "Collects and scores trade ideas from external contributors; a proprietary, very rich labelled dataset.",
+      "priority": 2,
+      "tags": [
+        "mw"
+      ]
+    },
+    {
+      "id": "market-data-vendors",
+      "label": "Market Data Vendors & Exchanges",
+      "level": "L1",
+      "kind": "external",
+      "description": "Real-time & historical prices, fundamentals, estimates, reference data.",
+      "tech": "Bloomberg \u00b7 LSEG \u00b7 exchanges"
+    },
+    {
+      "id": "alt-data-vendors",
+      "label": "Alternative Data Vendors",
+      "level": "L1",
+      "kind": "external",
+      "description": "Card spend, web, satellite, NLP/news, supply chain and other non-traditional data."
+    },
+    {
+      "id": "cloud-providers",
+      "label": "Public Cloud GPU",
+      "level": "L1",
+      "kind": "external",
+      "description": "Burst / specialised GPU capacity and managed services when on-prem is saturated.",
+      "tech": "AWS \u00b7 GCP \u00b7 Azure \u00b7 neoclouds"
+    },
+    {
+      "id": "oss-ecosystem",
+      "label": "OSS & Model Ecosystem",
+      "level": "L1",
+      "kind": "external",
+      "description": "PyPI/conda, container registries, CUDA stack, open model weights. Mirrored & scanned before use.",
+      "tech": "PyPI \u00b7 NGC \u00b7 HF"
+    },
+    {
+      "id": "market-data-ingest",
+      "label": "Ingestion & Normalisation",
+      "level": "L2",
+      "kind": "container",
+      "description": "Vendor connectors, validation, normalisation, late-data/restatement handling.",
+      "parent": "data-platform",
+      "tech": "Python \u00b7 Kafka \u00b7 Airflow"
+    },
+    {
+      "id": "tick-store",
+      "label": "Tick & Bar Store",
+      "level": "L2",
+      "kind": "datastore",
+      "description": "Historical and intraday tick/bar data for time-series research.",
+      "parent": "data-platform",
+      "tech": "KDB+ \u00b7 Parquet"
+    },
+    {
+      "id": "security-master",
+      "label": "Security Master & Ref Data",
+      "level": "L2",
+      "kind": "datastore",
+      "description": "PIT identifier mapping, corporate actions, universes, calendars.",
+      "parent": "data-platform",
+      "tech": "Postgres \u00b7 bitemporal"
+    },
+    {
+      "id": "research-workbench",
+      "label": "Research Workbench",
+      "level": "L2",
+      "kind": "compute",
+      "description": "Managed notebooks and remote dev envs with GPU access for interactive research.",
+      "parent": "ml-platform",
+      "tech": "JupyterHub \u00b7 VS Code \u00b7 MIG",
+      "priority": 2
+    },
+    {
+      "id": "platform-sdk",
+      "label": "Platform SDK & CLI",
+      "level": "L2",
+      "kind": "container",
+      "description": "The 'paved road': one Python API to submit jobs, read data, log runs, package environments.",
+      "parent": "ml-platform",
+      "tech": "Python \u00b7 uv \u00b7 OCI images",
+      "priority": 2
+    },
+    {
+      "id": "workflow-orchestrator",
+      "label": "Workflow Orchestrator",
+      "level": "L2",
+      "kind": "container",
+      "description": "DAGs for feature pipelines, retraining, nightly scoring and backtest sweeps.",
+      "parent": "ml-platform",
+      "tech": "Airflow / Argo / Flyte",
+      "priority": 1
+    },
+    {
+      "id": "gpu-scheduler",
+      "label": "GPU Scheduler & Quotas",
+      "level": "L2",
+      "kind": "compute",
+      "description": "Admits, queues, prioritises and places GPU workloads fairly across teams.",
+      "parent": "ml-platform",
+      "tech": "Kueue \u00b7 Slurm",
+      "priority": 3,
+      "tags": [
+        "core"
+      ]
+    },
+    {
+      "id": "gpu-cluster",
+      "label": "GPU Compute Fleet",
+      "level": "L2",
+      "kind": "compute",
+      "description": "On-prem HGX nodes with NVLink and a non-blocking IB/RoCE fabric.",
+      "parent": "ml-platform",
+      "tech": "H100/H200 \u00b7 IB NDR",
+      "priority": 3,
+      "tags": [
+        "core"
+      ]
+    },
+    {
+      "id": "training-runtime",
+      "label": "Distributed Training Runtime",
+      "level": "L2",
+      "kind": "container",
+      "description": "Libraries and launchers that turn a researcher's script into a resilient multi-GPU job.",
+      "parent": "ml-platform",
+      "tech": "PyTorch DDP/FSDP \u00b7 Ray",
+      "priority": 3,
+      "tags": [
+        "core"
+      ]
+    },
+    {
+      "id": "storage-tier",
+      "label": "Storage Tier",
+      "level": "L2",
+      "kind": "datastore",
+      "description": "Parallel FS for hot data/checkpoints + object store for the lake, with NVMe caching.",
+      "parent": "ml-platform",
+      "tech": "Weka/Lustre/VAST \u00b7 S3",
+      "priority": 3,
+      "tags": [
+        "core"
+      ]
+    },
+    {
+      "id": "feature-store",
+      "label": "Feature Store",
+      "level": "L2",
+      "kind": "datastore",
+      "description": "PIT-correct feature definitions, offline history and low-latency online serving.",
+      "parent": "ml-platform",
+      "tech": "Iceberg \u00b7 Polars \u00b7 Redis/KDB",
+      "priority": 3,
+      "tags": [
+        "core"
+      ]
+    },
+    {
+      "id": "experiment-tracking",
+      "label": "Experiment Tracking",
+      "level": "L2",
+      "kind": "container",
+      "description": "Runs, params, metrics, artifacts, lineage; the research lab notebook of record.",
+      "parent": "ml-platform",
+      "tech": "MLflow / W&B",
+      "priority": 1
+    },
+    {
+      "id": "model-registry",
+      "label": "Model Registry",
+      "level": "L2",
+      "kind": "datastore",
+      "description": "Versioned models with lineage, approvals and stage transitions.",
+      "parent": "ml-platform",
+      "tech": "MLflow registry \u00b7 OCI",
+      "priority": 2
+    },
+    {
+      "id": "backtest-engine",
+      "label": "Backtest & Simulation",
+      "level": "L2",
+      "kind": "compute",
+      "description": "Massively parallel historical simulation with costs, constraints and PIT data.",
+      "parent": "ml-platform",
+      "tech": "Python \u00b7 Ray \u00b7 GPU dataframes",
+      "priority": 2
+    },
+    {
+      "id": "inference-serving",
+      "label": "Inference & Signal Serving",
+      "level": "L2",
+      "kind": "container",
+      "description": "Batch and online model execution producing signals for the trading stack.",
+      "parent": "ml-platform",
+      "tech": "Triton \u00b7 TorchServe \u00b7 batch",
+      "priority": 2
+    },
+    {
+      "id": "observability",
+      "label": "Observability & FinOps",
+      "level": "L2",
+      "kind": "container",
+      "description": "Metrics, logs, GPU telemetry, alerting and cost/utilisation chargeback.",
+      "parent": "ml-platform",
+      "tech": "Prometheus \u00b7 DCGM \u00b7 Grafana",
+      "priority": 2
+    },
+    {
+      "id": "sched-queues",
+      "label": "Queues, Quotas & Fair-share",
+      "level": "L3",
+      "kind": "component",
+      "description": "Per-team quotas, cohorts with borrowing, priority classes, fair-share decay.",
+      "parent": "gpu-scheduler",
+      "tech": "Kueue ClusterQueue / Slurm QoS",
+      "priority": 3
+    },
+    {
+      "id": "sched-gang",
+      "label": "Gang & Topology-aware Placement",
+      "level": "L3",
+      "kind": "component",
+      "description": "All-or-nothing admission; packs ranks onto NVLink islands and same IB leaf.",
+      "parent": "gpu-scheduler",
+      "tech": "Kueue TAS / Slurm topology",
+      "priority": 3
+    },
+    {
+      "id": "sched-preemption",
+      "label": "Preemption & Requeue",
+      "level": "L3",
+      "kind": "component",
+      "description": "Evicts lower-priority work gracefully (SIGTERM \u2192 checkpoint \u2192 requeue).",
+      "parent": "gpu-scheduler",
+      "priority": 2
+    },
+    {
+      "id": "gpu-node",
+      "label": "HGX GPU Node",
+      "level": "L3",
+      "kind": "compute",
+      "description": "8\u00d7 H100/H200 SXM, NVSwitch, 8\u00d7 400G NICs, local NVMe, 2\u00d7 CPU, ~2 TB RAM.",
+      "parent": "gpu-cluster",
+      "tech": "HGX H100",
+      "priority": 3
+    },
+    {
+      "id": "gpu-fabric",
+      "label": "GPU Network Fabric",
+      "level": "L3",
+      "kind": "component",
+      "description": "Rail-optimised fat-tree for NCCL collectives; separate storage/front-end networks.",
+      "parent": "gpu-cluster",
+      "tech": "IB NDR / RoCEv2",
+      "priority": 2
+    },
+    {
+      "id": "gpu-health",
+      "label": "Node Health & Remediation",
+      "level": "L3",
+      "kind": "component",
+      "description": "Pre-flight/periodic DCGM diags, XID handling, auto-drain and RMA flow.",
+      "parent": "gpu-cluster",
+      "tech": "DCGM \u00b7 NPD",
+      "priority": 3
+    },
+    {
+      "id": "train-launcher",
+      "label": "Job Launcher & Elastic Agent",
+      "level": "L3",
+      "kind": "component",
+      "description": "Wraps torchrun: rendezvous, env (NCCL vars), retries, elastic membership.",
+      "parent": "training-runtime",
+      "tech": "torchrun \u00b7 TorchElastic",
+      "priority": 2
+    },
+    {
+      "id": "train-checkpoint",
+      "label": "Distributed Checkpointing",
+      "level": "L3",
+      "kind": "component",
+      "description": "Sharded, async checkpoints of model/optimizer/dataloader/RNG state.",
+      "parent": "training-runtime",
+      "tech": "torch.distributed.checkpoint",
+      "priority": 3
+    },
+    {
+      "id": "train-dataloader",
+      "label": "High-throughput Data Pipeline",
+      "level": "L3",
+      "kind": "component",
+      "description": "Streams shards from storage to GPU without starving it; deterministic & resumable.",
+      "parent": "training-runtime",
+      "tech": "WebDataset \u00b7 DALI \u00b7 Arrow",
+      "priority": 2
+    },
+    {
+      "id": "fs-offline",
+      "label": "Offline Store (bitemporal)",
+      "level": "L3",
+      "kind": "datastore",
+      "description": "Full history of features with valid & knowledge time; snapshot-versioned.",
+      "parent": "feature-store",
+      "tech": "Iceberg/Parquet",
+      "priority": 2
+    },
+    {
+      "id": "fs-pit-join",
+      "label": "Point-in-time Join Engine",
+      "level": "L3",
+      "kind": "component",
+      "description": "Builds training sets via as-of joins against knowledge time; prevents lookahead.",
+      "parent": "feature-store",
+      "tech": "Polars \u00b7 DuckDB \u00b7 KDB aj",
+      "priority": 3
+    },
+    {
+      "id": "fs-online",
+      "label": "Online Store",
+      "level": "L3",
+      "kind": "datastore",
+      "description": "Latest feature values for low-latency inference lookups.",
+      "parent": "feature-store",
+      "tech": "Redis \u00b7 KDB",
+      "priority": 1
+    },
+    {
+      "id": "inf-batch",
+      "label": "Batch Scoring",
+      "level": "L3",
+      "kind": "compute",
+      "description": "Nightly/intraday batch runs producing forecasts for the full universe.",
+      "parent": "inference-serving",
+      "priority": 2
+    },
+    {
+      "id": "inf-online",
+      "label": "Online Model Server",
+      "level": "L3",
+      "kind": "container",
+      "description": "Low-latency model execution for intraday signals; dynamic batching.",
+      "parent": "inference-serving",
+      "tech": "Triton \u00b7 TensorRT",
+      "priority": 1
+    },
+    {
+      "id": "inf-shadow",
+      "label": "Shadow, Canary & Drift",
+      "level": "L3",
+      "kind": "component",
+      "description": "Runs challenger models on live data; monitors drift and attributes PnL.",
+      "parent": "inference-serving",
+      "priority": 2
+    }
+  ],
+  "edges": [
+    {
+      "source": "quant-researcher",
+      "target": "research-workbench",
+      "label": "Explores data, prototypes",
+      "id": "e1"
+    },
+    {
+      "source": "quant-researcher",
+      "target": "platform-sdk",
+      "label": "Submits jobs",
+      "tech": "CLI / Python",
+      "id": "e2"
+    },
+    {
+      "source": "quant-researcher",
+      "target": "experiment-tracking",
+      "label": "Compares runs",
+      "tech": "Web UI",
+      "id": "e3"
+    },
+    {
+      "source": "quant-researcher",
+      "target": "backtest-engine",
+      "label": "Runs backtests",
+      "id": "e4"
+    },
+    {
+      "source": "ml-platform-engineer",
+      "target": "sched-queues",
+      "label": "Sets quotas & policy",
+      "tech": "GitOps",
+      "id": "e5"
+    },
+    {
+      "source": "ml-platform-engineer",
+      "target": "gpu-health",
+      "label": "Operates fleet, RMAs",
+      "id": "e6"
+    },
+    {
+      "source": "ml-platform-engineer",
+      "target": "observability",
+      "label": "On-call, capacity planning",
+      "id": "e7"
+    },
+    {
+      "source": "pm-trader",
+      "target": "trading-stack",
+      "label": "Reviews positions & risk",
+      "id": "e8"
+    },
+    {
+      "source": "market-data-vendors",
+      "target": "market-data-ingest",
+      "label": "Ticks, EOD, fundamentals",
+      "tech": "FIX/feeds/SFTP",
+      "async": true,
+      "id": "e9"
+    },
+    {
+      "source": "alt-data-vendors",
+      "target": "market-data-ingest",
+      "label": "Alt datasets",
+      "tech": "S3/SFTP drops",
+      "async": true,
+      "id": "e10"
+    },
+    {
+      "source": "market-data-ingest",
+      "target": "tick-store",
+      "label": "Normalised ticks/bars",
+      "id": "e11"
+    },
+    {
+      "source": "market-data-ingest",
+      "target": "security-master",
+      "label": "Identifier & CA updates",
+      "id": "e12"
+    },
+    {
+      "source": "tick-store",
+      "target": "fs-offline",
+      "label": "Raw market data",
+      "async": true,
+      "id": "e13"
+    },
+    {
+      "source": "security-master",
+      "target": "fs-pit-join",
+      "label": "PIT ids, CAs, universes",
+      "id": "e14"
+    },
+    {
+      "source": "alpha-capture",
+      "target": "fs-offline",
+      "label": "Idea history & outcomes",
+      "async": true,
+      "id": "e15"
+    },
+    {
+      "source": "trading-stack",
+      "target": "fs-offline",
+      "label": "Fills, positions, TCA",
+      "async": true,
+      "id": "e16"
+    },
+    {
+      "source": "inf-batch",
+      "target": "trading-stack",
+      "label": "Daily forecasts",
+      "async": true,
+      "id": "e17"
+    },
+    {
+      "source": "inf-online",
+      "target": "trading-stack",
+      "label": "Intraday signals",
+      "tech": "gRPC",
+      "id": "e18"
+    },
+    {
+      "source": "oss-ecosystem",
+      "target": "platform-sdk",
+      "label": "Mirrored pkgs, images, weights",
+      "async": true,
+      "id": "e19"
+    },
+    {
+      "source": "sched-queues",
+      "target": "cloud-providers",
+      "label": "Bursts overflow jobs",
+      "id": "e20"
+    },
+    {
+      "source": "research-workbench",
+      "target": "platform-sdk",
+      "label": "Uses",
+      "id": "e21"
+    },
+    {
+      "source": "research-workbench",
+      "target": "fs-pit-join",
+      "label": "Reads PIT features",
+      "id": "e22"
+    },
+    {
+      "source": "research-workbench",
+      "target": "storage-tier",
+      "label": "Reads datasets",
+      "id": "e23"
+    },
+    {
+      "source": "platform-sdk",
+      "target": "sched-queues",
+      "label": "Submits workloads",
+      "tech": "K8s API / sbatch",
+      "id": "e24"
+    },
+    {
+      "source": "platform-sdk",
+      "target": "workflow-orchestrator",
+      "label": "Registers pipelines",
+      "id": "e25"
+    },
+    {
+      "source": "workflow-orchestrator",
+      "target": "sched-queues",
+      "label": "Launches steps as jobs",
+      "id": "e26"
+    },
+    {
+      "source": "workflow-orchestrator",
+      "target": "fs-offline",
+      "label": "Materialises features",
+      "id": "e27"
+    },
+    {
+      "source": "workflow-orchestrator",
+      "target": "inf-batch",
+      "label": "Triggers scoring",
+      "id": "e28"
+    },
+    {
+      "source": "sched-queues",
+      "target": "sched-gang",
+      "label": "Admitted workloads",
+      "id": "e29"
+    },
+    {
+      "source": "sched-gang",
+      "target": "gpu-node",
+      "label": "Places ranks",
+      "id": "e30"
+    },
+    {
+      "source": "sched-gang",
+      "target": "train-launcher",
+      "label": "Starts ranks",
+      "id": "e31"
+    },
+    {
+      "source": "sched-preemption",
+      "target": "train-checkpoint",
+      "label": "SIGTERM \u2192 save",
+      "id": "e32"
+    },
+    {
+      "source": "sched-preemption",
+      "target": "sched-queues",
+      "label": "Requeues evicted",
+      "id": "e33"
+    },
+    {
+      "source": "gpu-health",
+      "target": "gpu-node",
+      "label": "DCGM diags, drain",
+      "id": "e34"
+    },
+    {
+      "source": "gpu-health",
+      "target": "sched-gang",
+      "label": "Cordons bad nodes",
+      "id": "e35"
+    },
+    {
+      "source": "gpu-health",
+      "target": "observability",
+      "label": "XIDs, ECC, thermals",
+      "async": true,
+      "id": "e36"
+    },
+    {
+      "source": "gpu-node",
+      "target": "gpu-fabric",
+      "label": "NCCL collectives",
+      "tech": "NVLink / IB",
+      "id": "e37"
+    },
+    {
+      "source": "gpu-node",
+      "target": "storage-tier",
+      "label": "I/O",
+      "tech": "storage network",
+      "id": "e38"
+    },
+    {
+      "source": "train-launcher",
+      "target": "gpu-node",
+      "label": "Executes on GPUs",
+      "tech": "CUDA",
+      "id": "e39"
+    },
+    {
+      "source": "train-launcher",
+      "target": "train-dataloader",
+      "label": "Iterates batches",
+      "id": "e40"
+    },
+    {
+      "source": "train-launcher",
+      "target": "train-checkpoint",
+      "label": "Save / resume",
+      "id": "e41"
+    },
+    {
+      "source": "train-launcher",
+      "target": "experiment-tracking",
+      "label": "Metrics, params, artifacts",
+      "async": true,
+      "id": "e42"
+    },
+    {
+      "source": "train-dataloader",
+      "target": "storage-tier",
+      "label": "Streams shards",
+      "id": "e43"
+    },
+    {
+      "source": "train-dataloader",
+      "target": "fs-pit-join",
+      "label": "Training set snapshot",
+      "id": "e44"
+    },
+    {
+      "source": "train-checkpoint",
+      "target": "storage-tier",
+      "label": "Sharded checkpoints",
+      "id": "e45"
+    },
+    {
+      "source": "fs-pit-join",
+      "target": "fs-offline",
+      "label": "As-of reads",
+      "id": "e46"
+    },
+    {
+      "source": "fs-offline",
+      "target": "fs-online",
+      "label": "Materialise latest",
+      "async": true,
+      "id": "e47"
+    },
+    {
+      "source": "fs-offline",
+      "target": "storage-tier",
+      "label": "Stored on",
+      "id": "e48"
+    },
+    {
+      "source": "experiment-tracking",
+      "target": "model-registry",
+      "label": "Promotes candidate",
+      "id": "e49"
+    },
+    {
+      "source": "backtest-engine",
+      "target": "model-registry",
+      "label": "Pulls candidates",
+      "id": "e50"
+    },
+    {
+      "source": "backtest-engine",
+      "target": "fs-pit-join",
+      "label": "Historical features",
+      "id": "e51"
+    },
+    {
+      "source": "backtest-engine",
+      "target": "sched-queues",
+      "label": "Runs sweeps as jobs",
+      "id": "e52"
+    },
+    {
+      "source": "backtest-engine",
+      "target": "experiment-tracking",
+      "label": "Logs backtest metrics",
+      "async": true,
+      "id": "e53"
+    },
+    {
+      "source": "model-registry",
+      "target": "inf-batch",
+      "label": "Approved versions",
+      "id": "e54"
+    },
+    {
+      "source": "model-registry",
+      "target": "inf-online",
+      "label": "Approved versions",
+      "id": "e55"
+    },
+    {
+      "source": "inf-batch",
+      "target": "fs-offline",
+      "label": "Latest features",
+      "id": "e56"
+    },
+    {
+      "source": "inf-online",
+      "target": "fs-online",
+      "label": "Feature lookups",
+      "tech": "<1ms",
+      "id": "e57"
+    },
+    {
+      "source": "inf-shadow",
+      "target": "inf-online",
+      "label": "Mirrors traffic",
+      "id": "e58"
+    },
+    {
+      "source": "inf-shadow",
+      "target": "observability",
+      "label": "Drift & PnL attribution",
+      "async": true,
+      "id": "e59"
+    },
+    {
+      "source": "sched-queues",
+      "target": "observability",
+      "label": "Queue & utilisation metrics",
+      "async": true,
+      "id": "e60"
+    }
+  ]
+}

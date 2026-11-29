@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useState } from 'react';
+import { FolderPlus } from 'lucide-react';
+import { DOMAINS, getDomain } from './lib/domains';
+import { useRoute, type Tab } from './lib/router';
+import { useUserState } from './lib/userState';
+import { hexToRgbTriple } from './lib/ui';
+import type { ItemKind } from './lib/types';
+import { Sidebar } from './components/Sidebar';
+import { SectionReader } from './components/SectionReader';
+import { ArchitectureView } from './components/ArchitectureView';
+import { GlossaryView } from './components/GlossaryView';
+import { ProgressView } from './components/ProgressView';
+import { CommandPalette } from './components/CommandPalette';
+import { LinkContext } from './components/Markdown';
+
+const LAST_DOMAIN = 'se:last-domain';
+
+export default function App() {
+  const [route, navigate] = useRoute();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const fallbackId = (() => {
+    try {
+      const last = localStorage.getItem(LAST_DOMAIN);
+      if (last && getDomain(last)) return last;
+    } catch {
+      /* ignore */
+    }
+    return DOMAINS[0]?.id;
+  })();
+  const domain = (route.domainId && getDomain(route.domainId)) || (fallbackId ? getDomain(fallbackId) : undefined);
+
+  // Normalise URL to the resolved domain
+  useEffect(() => {
+    if (domain && route.domainId !== domain.id) navigate({ domainId: domain.id, tab: route.tab }, true);
+  }, [domain, route.domainId, route.tab, navigate]);
+
+  useEffect(() => {
+    if (!domain) return;
+    try {
+      localStorage.setItem(LAST_DOMAIN, domain.id);
+    } catch {
+      /* ignore */
+    }
+    const rgb = hexToRgbTriple(domain.pack.accent);
+    document.documentElement.style.setProperty('--accent', rgb ?? '124 140 255');
+    document.title = `${domain.pack.name} · System Explorer`;
+  }, [domain]);
+
+  const api = useUserState(domain?.id ?? '__none__', domain?.seedState);
+
+  const go = useCallback(
+    (href: string) => {
+      if (!domain) return;
+      const [kind, ...rest] = href.split(':');
+      const id = rest.join(':');
+      if (kind === 'node') {
+        const n = domain.graph.nodes.find((x) => x.id === id);
+        navigate({ domainId: domain.id, tab: 'architecture', item: id, focus: n?.parent });
+      } else if (kind === 'xray') navigate({ domainId: domain.id, tab: 'overview', item: id });
+      else if (kind === 'mock') navigate({ domainId: domain.id, tab: 'mocks', item: id });
+      else if (kind === 'glossary') navigate({ domainId: domain.id, tab: 'glossary', item: id || undefined });
+      else if (kind === 'domain') navigate({ domainId: id, tab: 'overview' });
+    },
+    [domain, navigate],
+  );
+
+  // Global shortcuts
+  useEffect(() => {
+    const tabs: Tab[] = ['overview', 'architecture', 'mocks', 'glossary', 'progress'];
+    const on = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+      const n = parseInt(e.key, 10);
+      if (domain && n >= 1 && n <= tabs.length) navigate({ domainId: domain.id, tab: tabs[n - 1] });
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [domain, navigate]);
+
+  if (!domain) return <EmptyState />;
+
+  const openEntry = (kind: ItemKind, id: string) => go(`${kind}:${id}`);
+
+  return (
+    <LinkContext.Provider value={go}>
+      <div className="flex h-full">
+        <Sidebar
+          domain={domain}
+          domains={DOMAINS}
+          tab={route.tab}
+          api={api}
+          onTab={(tab) => navigate({ domainId: domain.id, tab })}
+          onDomain={(id) => navigate({ domainId: id, tab: route.tab === 'architecture' ? 'architecture' : route.tab })}
+          onSearch={() => setPaletteOpen(true)}
+        />
+        <main className="relative min-w-0 flex-1 bg-ink-950">
+          {route.tab === 'overview' && (
+            <SectionReader
+              doc={domain.xray}
+              kind="xray"
+              selected={route.item}
+              onSelect={(slug) => navigate({ domainId: domain.id, tab: 'overview', item: slug })}
+              api={api}
+              emptyHint="This pack has no phase1-xray.md yet."
+            />
+          )}
+          {route.tab === 'architecture' && (
+            <ArchitectureView
+              domain={domain}
+              api={api}
+              focus={route.focus}
+              selected={route.item}
+              onNavigate={({ focus, item }) => navigate({ domainId: domain.id, tab: 'architecture', focus, item })}
+            />
+          )}
+          {route.tab === 'mocks' && (
+            <SectionReader
+              doc={domain.mocks}
+              kind="mock"
+              selected={route.item}
+              onSelect={(slug) => navigate({ domainId: domain.id, tab: 'mocks', item: slug })}
+              api={api}
+              emptyHint="This pack has no phase3-mocks.md yet."
+            />
+          )}
+          {route.tab === 'glossary' && <GlossaryView key={route.item ?? ''} domain={domain} initialQuery={route.item} />}
+          {route.tab === 'progress' && <ProgressView domain={domain} api={api} onOpen={openEntry} />}
+        </main>
+      </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} domain={domain} domains={DOMAINS} state={api.state} go={go} />
+    </LinkContext.Provider>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="grid h-full place-items-center p-10">
+      <div className="max-w-md text-center">
+        <FolderPlus className="mx-auto h-8 w-8 text-ink-400" />
+        <h1 className="mt-4 text-xl font-semibold text-ink-50">No domain packs found</h1>
+        <p className="mt-2 text-sm text-ink-400">
+          Create <code className="rounded bg-ink-800 px-1">domains/&lt;your-domain&gt;/pack.json</code>. Use{' '}
+          <code className="rounded bg-ink-800 px-1">templates/DOMAIN_GENERATOR_PROMPT.md</code> to generate a full pack with an LLM.
+        </p>
+      </div>
+    </div>
+  );
+}
