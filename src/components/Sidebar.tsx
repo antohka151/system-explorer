@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookA, BookOpen, Boxes, Check, ChevronsUpDown, CloudOff, HardDrive, Loader2, Search, Swords, Gauge } from 'lucide-react';
+import { BookA, BookOpen, Boxes, Check, ChevronsUpDown, Cloud, CloudOff, HardDrive, Loader2, Search, Swords, Gauge } from 'lucide-react';
 import type { Domain } from '../lib/types';
 import type { Tab } from '../lib/router';
 import type { UserStateApi } from '../lib/userState';
@@ -7,7 +7,7 @@ import { cx } from '../lib/ui';
 import { allEntries, countStatuses } from './ProgressView';
 import { ProgressBar } from './StatusControls';
 
-const NAV: { tab: Tab; label: string; icon: typeof Boxes; phase?: string; key: string }[] = [
+export const NAV: { tab: Tab; label: string; icon: typeof Boxes; phase?: string; key: string }[] = [
   { tab: 'overview', label: 'X-Ray', icon: BookOpen, phase: '01', key: '1' },
   { tab: 'architecture', label: 'C4 Architecture', icon: Boxes, phase: '02', key: '2' },
   { tab: 'mocks', label: 'Mock Scenarios', icon: Swords, phase: '03', key: '3' },
@@ -37,7 +37,7 @@ export function Sidebar({
   const counts = countStatuses(entries, api.state);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-ink-800 bg-ink-900/60">
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-ink-800 bg-ink-900">
       <div className="relative p-3">
         <button onClick={() => setMenu((m) => !m)} className="flex w-full items-center gap-2.5 rounded-lg border border-ink-700 bg-ink-850 px-2.5 py-2 text-left transition hover:border-ink-500">
           <DomainBadge domain={domain} />
@@ -124,17 +124,7 @@ export function Sidebar({
           </div>
           <ProgressBar counts={counts} total={entries.length} />
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-ink-500" title={api.persistence === 'disk' ? `Saved to domains/${domain.id}/user-state.json` : 'Dev API unavailable: saving to browser localStorage'}>
-          {api.persistence === 'loading' ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : api.persistence === 'disk' ? (
-            <HardDrive className="h-3 w-3 text-emerald-400" />
-          ) : (
-            <CloudOff className="h-3 w-3 text-amber-400" />
-          )}
-          {api.persistence === 'disk' ? 'Saved to disk' : api.persistence === 'local' ? 'Local browser storage' : 'Loading…'}
-          <span className="ml-auto">{api.saveStatus === 'saving' ? 'saving…' : api.saveStatus === 'saved' ? 'saved' : ''}</span>
-        </div>
+        <PersistenceBadge api={api} domainId={domain.id} />
       </div>
     </aside>
   );
@@ -147,5 +137,41 @@ export function DomainBadge({ domain }: { domain: Domain }) {
     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold" style={{ background: `${accent}22`, color: accent, boxShadow: `inset 0 0 0 1px ${accent}55` }}>
       {badge}
     </span>
+  );
+}
+
+const PERSIST_LABEL = {
+  loading: 'Loading…',
+  disk: 'Saved to disk',
+  cloud: 'Synced to your account',
+  local: 'This browser only',
+} as const;
+
+export function PersistenceBadge({ api, domainId }: { api: UserStateApi; domainId: string }) {
+  const p = api.persistence;
+  const title =
+    p === 'disk'
+      ? `Saved to domains/${domainId}/user-state.json`
+      : p === 'cloud'
+        ? 'Saved privately to your claude.ai account; syncs between phone and computer'
+        : p === 'local'
+          ? 'No sync available here: progress is kept in this browser only'
+          : '';
+  return (
+    <div className="flex items-center gap-1.5 text-[11px] text-ink-500" title={title}>
+      {p === 'loading' ? (
+        <Loader2 className="h-3 w-3 animate-spin" />
+      ) : p === 'disk' ? (
+        <HardDrive className="h-3 w-3 text-emerald-400" />
+      ) : p === 'cloud' ? (
+        <Cloud className="h-3 w-3 text-emerald-400" />
+      ) : (
+        <CloudOff className="h-3 w-3 text-amber-400" />
+      )}
+      {PERSIST_LABEL[p]}
+      <span className="ml-auto">
+        {api.saveStatus === 'saving' ? 'saving…' : api.saveStatus === 'error' ? <span className="text-rose-400">not saved</span> : api.saveStatus === 'saved' ? 'saved' : ''}
+      </span>
+    </div>
   );
 }

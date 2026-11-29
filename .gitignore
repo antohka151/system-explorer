@@ -4,3 +4,4 @@ dist
 .DS_Store
 *.tmp
 *.tar.gz
+dist-artifact

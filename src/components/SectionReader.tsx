@@ -1,10 +1,11 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Boxes, ChevronLeft, ChevronRight, Clock, Eye, EyeOff, PanelRightClose, PanelRightOpen, Pause, Play, RotateCcw, Search, Timer } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronLeft, NotebookPen, X, ChevronRight, Clock, Eye, EyeOff, PanelRightClose, PanelRightOpen, Pause, Play, RotateCcw, Search, Timer } from 'lucide-react';
 import type { ItemKind, MdDoc } from '../lib/types';
 import { itemKey } from '../lib/types';
 import type { UserStateApi } from '../lib/userState';
 import { readingTime } from '../lib/markdown';
-import { cx } from '../lib/ui';
+import { useIsMobile } from '../lib/router';
+import { STATUS_META, cx } from '../lib/ui';
 import { LinkContext, Markdown } from './Markdown';
 import { StatusDot, StatusPill } from './StatusControls';
 import { StudyPanel } from './StudyPanel';
@@ -44,6 +45,8 @@ export function SectionReader({
   const scrollRef = useRef<HTMLDivElement>(null);
   const isMock = kind === 'mock';
   const go = useContext(LinkContext);
+  const isMobile = useIsMobile();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const sections = doc?.sections ?? [];
   const current = sections.find((s) => s.slug === selected) ?? sections[0];
@@ -81,7 +84,7 @@ export function SectionReader({
   return (
     <div className="flex h-full min-h-0">
       {/* Section list */}
-      <aside className="flex w-72 shrink-0 flex-col border-r border-ink-800 bg-ink-900/40">
+      <aside className="hidden w-72 shrink-0 flex-col border-r border-ink-800 bg-ink-900/40 md:flex">
         <div className="border-b border-ink-800 p-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-ink-500" />
@@ -121,10 +124,36 @@ export function SectionReader({
 
       {/* Reader */}
       <div ref={scrollRef} className="min-w-0 flex-1 overflow-y-auto">
+        {isMobile && current && (
+          <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-ink-800 bg-ink-950/95 px-3 py-2 backdrop-blur">
+            <div className="relative min-w-0 flex-1">
+              <select
+                id={`section-picker-${kind}`}
+                aria-label="Jump to section"
+                className="input appearance-none truncate pr-8 text-[13px]"
+                value={current.slug}
+                onChange={(e) => onSelect(e.target.value)}
+              >
+                {sections.map((s, i) => {
+                  const st = api.state.items[itemKey(kind, s.slug)]?.status ?? 'todo';
+                  return (
+                    <option key={s.slug} value={s.slug}>
+                      {String(i + 1).padStart(2, '0')} · {s.title} {st !== 'todo' ? `(${STATUS_META[st].label})` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-ink-400" />
+            </div>
+            <button className="btn shrink-0" onClick={() => setSheetOpen(true)}>
+              <NotebookPen className="h-3.5 w-3.5" /> Study
+            </button>
+          </div>
+        )}
         {current && (
-          <article key={current.slug} className="animate-in mx-auto max-w-3xl px-10 py-10">
+          <article key={current.slug} className="animate-in mx-auto max-w-3xl px-4 py-6 md:px-10 md:py-10">
             {idx === 0 && doc.preamble && (
-              <div className="mb-10 rounded-xl border border-ink-700/60 bg-ink-900/60 p-6">
+              <div className="mb-8 rounded-xl border border-ink-700/60 bg-ink-900/60 p-4 md:mb-10 md:p-6">
                 {doc.title && <h1 className="mb-3 text-2xl font-semibold tracking-tight text-ink-50">{doc.title}</h1>}
                 <Markdown compact>{doc.preamble}</Markdown>
               </div>
@@ -138,7 +167,7 @@ export function SectionReader({
                 <Clock className="h-3 w-3" /> {readingTime(current.body)} min read
               </span>
             </div>
-            <h1 className="text-3xl font-semibold tracking-tight text-ink-50">{current.title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl" style={{ textWrap: 'balance' }}>{current.title}</h1>
             {Object.keys(current.meta).length > 0 && (
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {Object.entries(current.meta).map(([k, v]) =>
@@ -184,15 +213,15 @@ export function SectionReader({
                 )}
               </div>
             )}
-            <div className="mt-12 flex items-center justify-between border-t border-ink-800 pt-6">
-              <button className="btn" disabled={idx <= 0} onClick={() => onSelect(sections[idx - 1].slug)}>
-                <ChevronLeft className="h-3.5 w-3.5" /> {sections[idx - 1]?.title ?? 'Previous'}
+            <div className="mt-12 flex items-center justify-between gap-2 border-t border-ink-800 pt-6">
+              <button className="btn min-w-0" disabled={idx <= 0} onClick={() => onSelect(sections[idx - 1].slug)}>
+                <ChevronLeft className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{isMobile ? 'Previous' : sections[idx - 1]?.title ?? 'Previous'}</span>
               </button>
               <span className="hidden text-[11px] text-ink-500 md:block">
                 <kbd className="kbd">[</kbd> <kbd className="kbd">]</kbd> to navigate
               </span>
-              <button className="btn" disabled={idx >= sections.length - 1} onClick={() => onSelect(sections[idx + 1].slug)}>
-                {sections[idx + 1]?.title ?? 'Next'} <ChevronRight className="h-3.5 w-3.5" />
+              <button className="btn min-w-0" disabled={idx >= sections.length - 1} onClick={() => onSelect(sections[idx + 1].slug)}>
+                <span className="truncate">{isMobile ? 'Next' : sections[idx + 1]?.title ?? 'Next'}</span> <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
           </article>
@@ -200,7 +229,7 @@ export function SectionReader({
       </div>
 
       {/* Study panel */}
-      {current && (
+      {current && !isMobile && (
         <aside className={cx('shrink-0 border-l border-ink-800 bg-ink-900/40 transition-all', panelOpen ? 'w-[340px]' : 'w-11')}>
           <div className="flex items-center justify-between border-b border-ink-800 px-3 py-2.5">
             {panelOpen && <span className="text-xs font-semibold uppercase tracking-wider text-ink-400">Study</span>}
@@ -214,6 +243,24 @@ export function SectionReader({
             </div>
           )}
         </aside>
+      )}
+
+      {current && isMobile && sheetOpen && (
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-black/60" onClick={() => setSheetOpen(false)}>
+          <div
+            className="animate-in max-h-[85%] overflow-y-auto rounded-t-2xl border-t border-ink-700 bg-ink-900 px-4 pt-3"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <span className="truncate pr-2 text-sm font-semibold text-ink-100">{current.title}</span>
+              <button className="btn-ghost px-1.5" onClick={() => setSheetOpen(false)} aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <StudyPanel itemKey={itemKey(kind, current.slug)} api={api} showAttempts={isMock} />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -240,9 +287,10 @@ function MockTimer({ minutes }: { minutes: number }) {
         {over && '+'}
         {mm}:{ss}
       </span>
-      <div className="h-1 flex-1 overflow-hidden rounded-full bg-ink-800">
+      <div className="hidden h-1 flex-1 overflow-hidden rounded-full bg-ink-800 sm:block">
         <div className={cx('h-full transition-all', over ? 'bg-rose-400' : 'bg-accent')} style={{ width: `${pct}%` }} />
       </div>
+      <span className="flex-1 sm:hidden" />
       <button className="btn" onClick={() => setRunning((r) => !r)}>
         {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         {running ? 'Pause' : left === total ? 'Start mock' : 'Resume'}

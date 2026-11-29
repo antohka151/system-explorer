@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FolderPlus } from 'lucide-react';
 import { DOMAINS, getDomain } from './lib/domains';
-import { useRoute, type Tab } from './lib/router';
+import { useIsMobile, useRoute, type Tab } from './lib/router';
 import { useUserState } from './lib/userState';
 import { hexToRgbTriple } from './lib/ui';
 import type { ItemKind } from './lib/types';
 import { Sidebar } from './components/Sidebar';
+import { MobileTabBar, MobileTopBar } from './components/MobileChrome';
 import { SectionReader } from './components/SectionReader';
 import { ArchitectureView } from './components/ArchitectureView';
 import { GlossaryView } from './components/GlossaryView';
@@ -16,8 +17,10 @@ import { LinkContext } from './components/Markdown';
 const LAST_DOMAIN = 'se:last-domain';
 
 export default function App() {
-  const [route, navigate] = useRoute();
+  const [route, navigate, back, canGoBack] = useRoute();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   const fallbackId = (() => {
     try {
@@ -94,16 +97,34 @@ export default function App() {
   return (
     <LinkContext.Provider value={go}>
       <div className="flex h-full">
-        <Sidebar
-          domain={domain}
-          domains={DOMAINS}
-          tab={route.tab}
-          api={api}
-          onTab={(tab) => navigate({ domainId: domain.id, tab })}
-          onDomain={(id) => navigate({ domainId: id, tab: route.tab === 'architecture' ? 'architecture' : route.tab })}
-          onSearch={() => setPaletteOpen(true)}
-        />
-        <main className="relative min-w-0 flex-1 bg-ink-950">
+        {(!isMobile || menuOpen) && (
+          <div className={isMobile ? 'animate-in fixed inset-0 z-40 flex' : 'contents'}>
+            <Sidebar
+              domain={domain}
+              domains={DOMAINS}
+              tab={route.tab}
+              api={api}
+              onTab={(tab) => {
+                setMenuOpen(false);
+                navigate({ domainId: domain.id, tab });
+              }}
+              onDomain={(id) => {
+                setMenuOpen(false);
+                navigate({ domainId: id, tab: route.tab });
+              }}
+              onSearch={() => {
+                setMenuOpen(false);
+                setPaletteOpen(true);
+              }}
+            />
+            {isMobile && <button aria-label="Close menu" className="flex-1 bg-black/60" onClick={() => setMenuOpen(false)} />}
+          </div>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+        {isMobile && (
+          <MobileTopBar domain={domain} tab={route.tab} canGoBack={canGoBack} onBack={back} onMenu={() => setMenuOpen(true)} onSearch={() => setPaletteOpen(true)} />
+        )}
+        <main className="relative min-h-0 min-w-0 flex-1 bg-ink-950">
           {route.tab === 'overview' && (
             <SectionReader
               doc={domain.xray}
@@ -136,6 +157,8 @@ export default function App() {
           {route.tab === 'glossary' && <GlossaryView key={route.item ?? ''} domain={domain} initialQuery={route.item} />}
           {route.tab === 'progress' && <ProgressView domain={domain} api={api} onOpen={openEntry} />}
         </main>
+        {isMobile && <MobileTabBar tab={route.tab} onTab={(tab) => navigate({ domainId: domain.id, tab })} />}
+        </div>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} domain={domain} domains={DOMAINS} state={api.state} go={go} />
     </LinkContext.Provider>

@@ -19,6 +19,20 @@ Progress, notes and attached AI-chat links are written to `domains/<id>/user-sta
 | `npm run build` | Typecheck + production build |
 | `npm run validate` | Lint all domain packs (ids, parents, edges, doc refs, cross-links) |
 
+## Use it from your phone (claude.ai Artifact)
+
+```bash
+npm run build:artifact   # → dist-artifact/system-explorer.html (single self-contained file)
+```
+
+That file is published as a private claude.ai Artifact. Open it from the Claude app or any browser where you're signed in. In that build, progress is stored in your own private per-user document in the Artifact's database (`data/users/<you>/<domainId>`), so phone and computer stay in sync. The layout switches to a phone UI under 768px: bottom tabs, section picker, study sheet, full-screen node panel.
+
+| Where it runs | Progress is saved to |
+|---|---|
+| `npm run dev` / `npm run preview` | `domains/<id>/user-state.json` on disk (commit it) |
+| claude.ai Artifact | Your claude.ai account (synced across devices) |
+| Any other static host | That browser's `localStorage` |
+
 ## Features
 
 - **Phase 1 · X-Ray**: sectioned reader for the business/org/role deep dive; every `##` section is a trackable study item.

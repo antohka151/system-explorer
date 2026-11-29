@@ -24,13 +24,13 @@ export function GlossaryView({ domain, initialQuery }: { domain: Domain; initial
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-4xl px-10 py-10">
-        <h1 className="text-3xl font-semibold tracking-tight text-ink-50">Glossary</h1>
+      <div className="mx-auto max-w-4xl px-4 py-6 md:px-10 md:py-10">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink-50">Glossary</h1>
         <p className="mt-1 text-sm text-ink-400">{entries.length} terms. The vocabulary you need to sound native in this domain.</p>
         <div className="sticky top-0 z-10 -mx-2 mt-6 bg-ink-950/90 px-2 py-3 backdrop-blur">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-500" />
-            <input autoFocus className="input h-10 pl-9" placeholder="Search terms and definitions…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input autoFocus={!matchMedia('(max-width: 767px)').matches} className="input h-10 pl-9" placeholder="Search terms and definitions…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {tags.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -48,7 +48,7 @@ export function GlossaryView({ domain, initialQuery }: { domain: Domain; initial
         {[...groups.entries()].map(([letter, items]) => (
           <section key={letter} className="mt-6">
             <h2 className="mb-2 font-mono text-xs text-ink-500">{letter}</h2>
-            <dl className="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/50">
+            <dl className="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/50 [&>div]:px-4 md:[&>div]:px-5">
               {items.map((e) => (
                 <div key={e.term} className="grid gap-1 px-5 py-3.5 md:grid-cols-[220px_1fr] md:gap-6">
                   <dt className="text-sm font-semibold text-ink-50">

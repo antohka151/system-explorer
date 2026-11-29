@@ -5,6 +5,7 @@ import { itemKey } from '../lib/types';
 import type { GraphIndex } from '../lib/graph';
 import type { UserStateApi } from '../lib/userState';
 import { KIND_META, cx } from '../lib/ui';
+import { useIsMobile } from '../lib/router';
 import { Markdown } from './Markdown';
 import { StatusDot, StatusPill } from './StatusControls';
 import { StudyPanel } from './StudyPanel';
@@ -31,6 +32,7 @@ export function NodeDrawer({
   levelName: (lvl: string) => string | undefined;
 }) {
   const [tab, setTab] = useState<TabId>('doc');
+  const isMobile = useIsMobile();
   const [wide, setWide] = useState(() => localStorage.getItem('se:wide') === '1');
   const doc = domain.nodeDocs[node.id];
   const key = itemKey('node', node.id);
@@ -54,9 +56,16 @@ export function NodeDrawer({
   ];
 
   return (
-    <aside className={cx('animate-in flex shrink-0 flex-col border-l border-ink-800 bg-ink-900/70 transition-[width]', wide ? 'w-[min(760px,55vw)]' : 'w-[460px]')}>
-      <header className="border-b border-ink-800 px-5 pb-0 pt-4">
-        <div className="flex items-center gap-1 text-[11px] text-ink-500">
+    <aside
+      className={cx(
+        'animate-in flex shrink-0 flex-col border-ink-800 transition-[width]',
+        isMobile ? 'fixed inset-0 z-30 w-full bg-ink-950' : 'border-l bg-ink-900/70',
+        !isMobile && (wide ? 'w-[min(760px,55vw)]' : 'w-[460px]'),
+      )}
+      style={isMobile ? { paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined}
+    >
+      <header className="border-b border-ink-800 px-4 pb-0 pt-3 md:px-5 md:pt-4">
+        <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-ink-500">
           {ancestors.map((a) => (
             <span key={a.id} className="flex items-center gap-1">
               <button className="hover:text-ink-200" onClick={() => onSelect(a.id)}>
@@ -69,12 +78,12 @@ export function NodeDrawer({
             {node.level}
             {levelName(node.level) ? ` · ${levelName(node.level)}` : ''}
           </span>
-          <div className="ml-auto flex items-center">
-            <button className="btn-ghost px-1.5" onClick={toggleWide} aria-label="Toggle width">
+          <div className="ml-auto flex shrink-0 items-center">
+            <button className="btn-ghost hidden px-1.5 md:inline-flex" onClick={toggleWide} aria-label="Toggle width">
               {wide ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
             <button className="btn-ghost px-1.5" onClick={onClose} aria-label="Close">
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5 md:h-4 md:w-4" />
             </button>
           </div>
         </div>
@@ -115,7 +124,7 @@ export function NodeDrawer({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-5 py-5">
+      <div className="flex-1 overflow-y-auto px-4 py-5 md:px-5">
         {tab === 'doc' &&
           (doc ? (
             <Markdown compact={!wide}>{doc}</Markdown>

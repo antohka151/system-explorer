@@ -15,6 +15,7 @@ import { itemKey } from '../lib/types';
 import { GraphIndex, NODE_H, NODE_W, layout } from '../lib/graph';
 import type { UserStateApi } from '../lib/userState';
 import { KIND_META, STATUS_HEX, STATUS_META, cx } from '../lib/ui';
+import { useIsMobile } from '../lib/router';
 import { C4NodeCard, type C4FlowNode } from './C4NodeCard';
 import { NodeDrawer } from './NodeDrawer';
 
@@ -43,6 +44,7 @@ function ArchitectureInner({ domain, api, focus, selected, onNavigate }: Props) 
   const [colorBy, setColorBy] = useState<'kind' | 'status'>('kind');
   const [query, setQuery] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => localStorage.setItem('se:dir', direction), [direction]);
 
@@ -127,10 +129,10 @@ function ArchitectureInner({ domain, api, focus, selected, onNavigate }: Props) 
     <div className="flex h-full min-h-0">
       <div className="relative min-w-0 flex-1">
         {/* Toolbar */}
-        <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 border-b border-ink-800 bg-ink-950/85 px-4 py-2.5 backdrop-blur">
-          <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap text-sm">
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 border-b border-ink-800 bg-ink-950/85 px-2 py-2 backdrop-blur md:px-4 md:py-2.5">
+          <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-sm [scrollbar-width:none]">
             <button className={cx('btn-ghost', !focusId && 'text-ink-50')} onClick={() => onNavigate({ focus: undefined, item: selected })}>
-              <Home className="h-3.5 w-3.5" /> {domain.graph.title ?? 'Context'}
+              <Home className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{domain.graph.title ?? 'Context'}</span>
             </button>
             {crumbs.map((c, i) => (
               <span key={c.id} className="flex items-center gap-1">
@@ -140,31 +142,31 @@ function ArchitectureInner({ domain, api, focus, selected, onNavigate }: Props) 
                 </button>
               </span>
             ))}
-            <span className="ml-2 rounded-md border border-ink-700 bg-ink-900 px-1.5 py-0.5 font-mono text-[10px] text-ink-300">
+            <span className="ml-1 rounded-md border border-ink-700 bg-ink-900 px-1.5 py-0.5 font-mono text-[10px] text-ink-300">
               {currentLevel}
-              {levelInfo?.name ? ` · ${levelInfo.name}` : ''}
+              {levelInfo?.name && !isMobile ? ` · ${levelInfo.name}` : ''}
             </span>
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <div className="relative">
+            <div className="relative hidden md:block">
               <Search className="pointer-events-none absolute left-2 top-1.5 h-3.5 w-3.5 text-ink-500" />
               <input className="input h-7 w-32 py-0 pl-7 text-xs xl:w-44" placeholder="Highlight…" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
             <button className="btn" onClick={() => setShowContext((v) => !v)} title="Show external context nodes">
-              {showContext ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />} Context
+              {showContext ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />} <span className="hidden md:inline">Context</span>
             </button>
             <button className="btn" onClick={() => setColorBy((c) => (c === 'kind' ? 'status' : 'kind'))} title="Colour nodes by">
-              <Palette className="h-3.5 w-3.5" /> {colorBy === 'kind' ? 'By type' : 'By progress'}
+              <Palette className="h-3.5 w-3.5" /> <span className="hidden md:inline">{colorBy === 'kind' ? 'By type' : 'By progress'}</span>
             </button>
             <button className="btn" onClick={() => setDirection((d) => (d === 'TB' ? 'LR' : 'TB'))} title="Layout direction">
               {direction === 'TB' ? <ArrowDownUp className="h-3.5 w-3.5" /> : <ArrowLeftRight className="h-3.5 w-3.5" />}
-              {direction}
+              <span className="hidden md:inline">{direction}</span>
             </button>
           </div>
         </div>
 
         {levelInfo?.description && (
-          <div className="pointer-events-none absolute left-4 top-14 z-10 max-w-md text-xs text-ink-400">{levelInfo.description}</div>
+          <div className="pointer-events-none absolute left-4 top-14 z-10 hidden max-w-md text-xs text-ink-400 md:block">{levelInfo.description}</div>
         )}
 
         {view.nodes.length === 0 ? (
@@ -177,7 +179,7 @@ function ArchitectureInner({ domain, api, focus, selected, onNavigate }: Props) 
             nodeTypes={nodeTypes}
             fitView
             fitViewOptions={{ padding: 0.2, maxZoom: 1.1 }}
-            minZoom={0.15}
+            minZoom={0.1}
             maxZoom={2}
             nodesConnectable={false}
             nodesDraggable
@@ -195,6 +197,7 @@ function ArchitectureInner({ domain, api, focus, selected, onNavigate }: Props) 
           >
             <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#24272d" />
             <Controls showInteractive={false} position="bottom-left" />
+            {!isMobile && (
             <MiniMap
               position="bottom-right"
               pannable
@@ -206,11 +209,12 @@ function ArchitectureInner({ domain, api, focus, selected, onNavigate }: Props) 
               }}
               nodeBorderRadius={6}
             />
+            )}
           </ReactFlow>
         )}
 
         {/* Legend */}
-        <div className="pointer-events-none absolute bottom-4 left-16 z-10 flex flex-wrap gap-x-3 gap-y-1 rounded-lg border border-ink-800 bg-ink-950/85 px-3 py-2 text-[10px] text-ink-300 backdrop-blur">
+        <div className="pointer-events-none absolute bottom-4 left-16 z-10 hidden flex-wrap md:flex gap-x-3 gap-y-1 rounded-lg border border-ink-800 bg-ink-950/85 px-3 py-2 text-[10px] text-ink-300 backdrop-blur">
           {colorBy === 'kind'
             ? kindsInView.map((k) => (
                 <span key={k} className="flex items-center gap-1.5">

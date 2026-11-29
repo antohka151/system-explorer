@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { IS_ARTIFACT } from './platform';
 
 export type Tab = 'overview' | 'architecture' | 'mocks' | 'glossary' | 'progress';
 export const TABS: Tab[] = ['overview', 'architecture', 'mocks', 'glossary', 'progress'];
@@ -31,14 +32,29 @@ export function toHash(r: Route): string {
   return h;
 }
 
+/**
+ * Web build: hash routing (`#/domain/tab/item?focus=`), so views are linkable.
+ * Artifact build: the claude.ai viewer only passes plain `#name` hashes, so routes live in memory
+ * with an in-app back stack.
+ */
 export function useRoute() {
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+  const [route, setRoute] = useState<Route>(() => (IS_ARTIFACT ? { tab: 'overview' } : parseHash(window.location.hash)));
+  const [stack, setStack] = useState<Route[]>([]);
   useEffect(() => {
+    if (IS_ARTIFACT) return;
     const on = () => setRoute(parseHash(window.location.hash));
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   const navigate = useCallback((r: Route, replace = false) => {
+    if (IS_ARTIFACT) {
+      setRoute((cur) => {
+        if (toHash(cur) === toHash(r)) return cur;
+        if (!replace) setStack((st) => [...st.slice(-49), cur]);
+        return r;
+      });
+      return;
+    }
     const h = toHash(r);
     if (h === window.location.hash) return;
     if (replace) {
@@ -46,5 +62,26 @@ export function useRoute() {
       setRoute(parseHash(h));
     } else window.location.hash = h;
   }, []);
-  return [route, navigate] as const;
+  const back = useCallback(() => {
+    if (!IS_ARTIFACT) return window.history.back();
+    setStack((st) => {
+      if (!st.length) return st;
+      setRoute(st[st.length - 1]);
+      return st.slice(0, -1);
+    });
+  }, []);
+  return [route, navigate, back, IS_ARTIFACT ? stack.length > 0 : true] as const;
 }
+
+export function useMediaQuery(q: string) {
+  const [m, setM] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [q]);
+  return m;
+}
+
+export const useIsMobile = () => useMediaQuery('(max-width: 767px)');

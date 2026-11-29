@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { IS_ARTIFACT, useCapability, type Db, type DbDocRef, type UserCap } from './platform';
 import type { ChatLink, ItemState, UserState } from './types';
 
-export type Persistence = 'loading' | 'disk' | 'local';
+export type Persistence = 'loading' | 'disk' | 'cloud' | 'local';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 const empty = (): UserState => ({ version: 1, items: {} });
@@ -53,6 +54,29 @@ async function postDisk(domainId: string, state: UserState): Promise<boolean> {
   }
 }
 
+/** Per-user private document in the Artifact's store: data/users/<uid>/<domainId>. Synced across devices. */
+async function cloudRef(domainId: string): Promise<DbDocRef | null> {
+  if (!IS_ARTIFACT) return null;
+  const [db, user] = await Promise.all([useCapability<Db>('db'), useCapability<UserCap>('user')]);
+  if (!db || !user) return null;
+  const uid = await user.id().catch(() => null);
+  if (!uid) return null;
+  try {
+    return db.collection(`data/users/${uid}`).doc(domainId.replace(/[^A-Za-z0-9_\-.~:@+]/g, '_'));
+  } catch {
+    return null;
+  }
+}
+
+function fromCloud(data?: Record<string, unknown>): UserState | null {
+  if (!data || typeof data.json !== 'string') return null;
+  try {
+    return normalize(JSON.parse(data.json));
+  } catch {
+    return null;
+  }
+}
+
 /** Newest-wins merge on load so offline edits made in localStorage aren't lost. */
 function pickNewer(a: UserState | null, b: UserState | null): UserState | null {
   if (!a) return b;
@@ -67,21 +91,92 @@ export function useUserState(domainId: string, seed?: Partial<UserState>) {
   const timer = useRef<number>();
   const latest = useRef(state);
   const loadedFor = useRef<string | null>(null);
+  const cloud = useRef<DbDocRef | null>(null);
+  const writing = useRef<Promise<unknown>>(Promise.resolve());
+
+  /** One write at a time to the document; the latest state wins. */
+  const writeCloud = useCallback((s: UserState) => {
+    const ref = cloud.current;
+    if (!ref) return Promise.resolve(false);
+    const run = writing.current.then(() =>
+      ref.set({ json: JSON.stringify(s), updatedAt: s.updatedAt ?? '' }).then(
+        () => true,
+        () => false,
+      ),
+    );
+    writing.current = run;
+    return run;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     loadedFor.current = null;
     setPersistence('loading');
+    let unsub: (() => void) | undefined;
     (async () => {
-      const disk = await fetchDisk(domainId);
       const local = readLocal(domainId);
+      const ref = await cloudRef(domainId);
+      if (cancelled) return;
+      if (ref) {
+        cloud.current = ref;
+        let first = true;
+        const timer = window.setTimeout(() => {
+          // Store unreachable: work from the local copy; writes still go to the store when it answers.
+          if (first && !cancelled) {
+            first = false;
+            const chosen = local ?? normalize(seed);
+            setState(chosen);
+            latest.current = chosen;
+            setPersistence('cloud');
+            loadedFor.current = domainId;
+          }
+        }, 10000);
+        unsub = ref.onSnapshot(
+          (snap) => {
+            if (cancelled || snap.metadata.hasPendingWrites) return;
+            const remote = fromCloud(snap.data());
+            if (first) {
+              if (snap.metadata.fromCache && !remote) return; // wait for the real answer
+              first = false;
+              window.clearTimeout(timer);
+              const chosen = pickNewer(remote, local) ?? normalize(seed);
+              setState(chosen);
+              latest.current = chosen;
+              setPersistence('cloud');
+              loadedFor.current = domainId;
+              if (chosen !== remote && (chosen.updatedAt || Object.keys(chosen.items).length)) void writeCloud(chosen);
+              return;
+            }
+            // Live update from another device: adopt it only if it is newer than what we hold.
+            if (remote && (remote.updatedAt ?? '') > (latest.current.updatedAt ?? '')) {
+              setState(remote);
+              latest.current = remote;
+              writeLocal(domainId, remote);
+            }
+          },
+          () => {
+            window.clearTimeout(timer);
+            if (first && !cancelled) {
+              first = false;
+              cloud.current = null;
+              const chosen = local ?? normalize(seed);
+              setState(chosen);
+              latest.current = chosen;
+              setPersistence('local');
+              loadedFor.current = domainId;
+            }
+          },
+        );
+        return;
+      }
+      cloud.current = null;
+      const disk = IS_ARTIFACT ? null : await fetchDisk(domainId);
       if (cancelled) return;
       if (disk) {
         const chosen = pickNewer(disk, local)!;
         setState(chosen);
         latest.current = chosen;
         setPersistence('disk');
-        // Local had newer offline edits: push them to disk.
         if (chosen !== disk) void postDisk(domainId, chosen);
       } else {
         const chosen = local ?? normalize(seed);
@@ -93,12 +188,18 @@ export function useUserState(domainId: string, seed?: Partial<UserState>) {
     })();
     return () => {
       cancelled = true;
+      unsub?.();
     };
   }, [domainId, seed]);
 
   const flush = useCallback(
     async (s: UserState) => {
       writeLocal(domainId, s);
+      if (persistence === 'cloud') {
+        const ok = await writeCloud(s);
+        setSaveStatus(ok ? 'saved' : 'error');
+        return;
+      }
       if (persistence === 'local') {
         setSaveStatus('saved');
         return;
@@ -107,7 +208,7 @@ export function useUserState(domainId: string, seed?: Partial<UserState>) {
       if (!ok) setPersistence('local');
       setSaveStatus('saved');
     },
-    [domainId, persistence],
+    [domainId, persistence, writeCloud],
   );
 
   const commit = useCallback(

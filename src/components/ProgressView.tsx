@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { IS_ARTIFACT, useCapability, type DownloadsCap } from '../lib/platform';
 import { Download, HardDrive, Link2, ListChecks, Target, Upload, AlertTriangle, NotebookPen } from 'lucide-react';
 import type { Domain, ItemKind, Status, UserState } from '../lib/types';
 import { STATUSES, itemKey } from '../lib/types';
@@ -32,6 +33,8 @@ export function countStatuses(entries: Entry[], state: UserState) {
 export function ProgressView({ domain, api, onOpen }: { domain: Domain; api: UserStateApi; onOpen: (kind: ItemKind, id: string) => void }) {
   const entries = useMemo(() => allEntries(domain), [domain]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<UserState | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const { state } = api;
 
   const groups: { label: string; kind: ItemKind; filter?: (e: Entry) => boolean }[] = [
@@ -60,11 +63,23 @@ export function ProgressView({ domain, api, onOpen }: { domain: Domain; api: Use
     .filter((x) => x.item?.notes?.trim())
     .sort((a, b) => (b.item!.updatedAt ?? '').localeCompare(a.item!.updatedAt ?? ''));
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const exportJson = async () => {
+    const json = JSON.stringify(state, null, 2);
+    const filename = `${domain.id}-user-state.json`;
+    if (IS_ARTIFACT) {
+      const dl = await useCapability<DownloadsCap>('downloads');
+      if (!dl) return setNotice('Saving files is not available here. Open the page in a browser on a computer to export.');
+      try {
+        await dl.save({ filename, data: json });
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (code !== 'declined') setNotice('The export could not be saved here. Try again from a browser on a computer.');
+      }
+      return;
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${domain.id}-user-state.json`;
+    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -72,36 +87,81 @@ export function ProgressView({ domain, api, onOpen }: { domain: Domain; api: Use
   const importJson = async (f: File) => {
     try {
       const parsed = JSON.parse(await f.text());
-      if (confirm('Replace your current progress for this domain with the imported file?')) api.replaceAll(parsed);
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.items !== 'object') throw new Error();
+      setPending(parsed as UserState);
+      setNotice(null);
     } catch {
-      alert('That file is not valid JSON.');
+      setNotice('That file is not a progress export (expected JSON with an "items" object).');
     }
   };
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-10 py-10">
+      <div className="mx-auto max-w-6xl px-4 py-6 md:px-10 md:py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-ink-50">Progress</h1>
+            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink-50">Progress</h1>
             <p className="mt-1 text-sm text-ink-400">
               {entries.length} trackable items · last change {relTime(state.updatedAt) || 'never'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="chip">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip max-w-full truncate">
               <HardDrive className="h-3 w-3" />
-              {api.persistence === 'disk' ? `domains/${domain.id}/user-state.json` : 'browser localStorage'}
+              {api.persistence === 'disk'
+                ? `domains/${domain.id}/user-state.json`
+                : api.persistence === 'cloud'
+                  ? 'Synced to your claude.ai account'
+                  : 'This browser only'}
             </span>
-            <button className="btn" onClick={exportJson}>
+            <button className="btn" onClick={() => void exportJson()}>
               <Download className="h-3.5 w-3.5" /> Export
             </button>
             <button className="btn" onClick={() => fileRef.current?.click()}>
               <Upload className="h-3.5 w-3.5" /> Import
             </button>
-            <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
+            <input
+              ref={fileRef}
+              id="import-file"
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void importJson(f);
+              }}
+            />
           </div>
         </div>
+
+        {pending && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/[0.06] p-4 text-sm text-amber-100">
+            <span className="min-w-0 flex-1">
+              Replace your current progress with the imported file ({Object.keys(pending.items).length} items)? This can't be undone.
+            </span>
+            <button
+              className="btn-accent"
+              onClick={() => {
+                api.replaceAll(pending);
+                setPending(null);
+              }}
+            >
+              Replace progress
+            </button>
+            <button className="btn" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div className="mt-4 flex items-center gap-3 rounded-xl border border-ink-600 bg-ink-900 p-4 text-sm text-ink-200">
+            <span className="min-w-0 flex-1">{notice}</span>
+            <button className="btn" onClick={() => setNotice(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="mt-8 grid gap-4 md:grid-cols-[260px_1fr]">
           <div className="panel flex flex-col items-center justify-center p-6">
@@ -123,7 +183,7 @@ export function ProgressView({ domain, api, onOpen }: { domain: Domain; api: Use
               const c = countStatuses(es, state);
               return (
                 <div key={g.label}>
-                  <div className="mb-1.5 flex items-center justify-between text-sm">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 text-sm">
                     <span className="text-ink-200">{g.label}</span>
                     <span className="font-mono text-xs text-ink-400">
                       {c.mastered}/{es.length} mastered · {c.review} review · {c.learning} learning
