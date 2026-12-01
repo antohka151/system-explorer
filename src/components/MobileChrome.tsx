@@ -5,6 +5,7 @@ import { cx } from '../lib/ui';
 import { DomainBadge, NAV } from './Sidebar';
 
 const SHORT: Record<Tab, string> = {
+  prep: 'Prep',
   overview: 'X-Ray',
   architecture: 'C4',
   mocks: 'Mocks',
@@ -54,7 +55,7 @@ export function MobileTopBar({
 export function MobileTabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   return (
     <nav
-      className="grid shrink-0 grid-cols-5 border-t border-ink-800 bg-ink-900"
+      className="grid shrink-0 grid-cols-6 border-t border-ink-800 bg-ink-900"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       {NAV.map((n) => {

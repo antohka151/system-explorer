@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Boxes, Swords, BookA, Layers, CornerDownLeft, Search } from 'lucide-react';
+import { BookOpen, Boxes, Swords, BookA, Layers, CornerDownLeft, Search, ClipboardCheck } from 'lucide-react';
+import { PREP_TRACKS } from '../lib/prep';
 import type { Domain } from '../lib/types';
 import { itemKey } from '../lib/types';
 import type { UserState } from '../lib/types';
@@ -64,6 +65,14 @@ export function CommandPalette({
     }
     for (const s of domain.mocks?.sections ?? []) {
       out.push({ id: `mock:${s.slug}`, group: 'Mocks', title: s.title, sub: s.meta.difficulty, icon: Swords, haystack: `${s.title} ${s.body}`.toLowerCase(), statusKey: itemKey('mock', s.slug), run: () => go(`mock:${s.slug}`) });
+    }
+    for (const t of PREP_TRACKS) {
+      for (const q of t.questions) {
+        out.push({ id: `prep:q:${q.slug}`, group: t.track.name, title: q.title, sub: q.meta.group, icon: ClipboardCheck, haystack: `${q.title} ${q.body}`.toLowerCase(), run: () => go(`prep:q:${q.slug}`) });
+      }
+      for (const sc of t.screens) {
+        out.push({ id: `prep:screen:${sc.id}`, group: t.track.name, title: sc.meta.company ?? sc.id, sub: sc.meta.role, icon: ClipboardCheck, haystack: `${sc.meta.company ?? ''} ${sc.meta.role ?? ''} ${sc.doc.raw}`.toLowerCase(), run: () => go(`prep:screen:${sc.id}`) });
+      }
     }
     for (const g of domain.pack.glossary ?? []) {
       out.push({ id: `term:${g.term}`, group: 'Glossary', title: g.term, sub: g.definition.slice(0, 90), icon: BookA, haystack: `${g.term} ${g.definition}`.toLowerCase(), run: () => go(`glossary:${g.term}`) });

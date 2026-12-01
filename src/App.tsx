@@ -11,6 +11,8 @@ import { SectionReader } from './components/SectionReader';
 import { ArchitectureView } from './components/ArchitectureView';
 import { GlossaryView } from './components/GlossaryView';
 import { ProgressView } from './components/ProgressView';
+import { PrepView } from './components/PrepView';
+import { PREP_TRACKS, prepScope } from './lib/prep';
 import { CommandPalette } from './components/CommandPalette';
 import { LinkContext } from './components/Markdown';
 
@@ -51,6 +53,9 @@ export default function App() {
   }, [domain]);
 
   const api = useUserState(domain?.id ?? '__none__', domain?.seedState);
+  // Prep is about you, not the target system: one state per prep track, shared by every domain.
+  const prepTrack = PREP_TRACKS.find((t) => t.id === (route.tab === 'prep' ? route.focus : undefined)) ?? PREP_TRACKS[0];
+  const prepApi = useUserState(prepScope(prepTrack?.id ?? 'none'), prepTrack?.seedState);
 
   const go = useCallback(
     (href: string) => {
@@ -64,13 +69,14 @@ export default function App() {
       else if (kind === 'mock') navigate({ domainId: domain.id, tab: 'mocks', item: id });
       else if (kind === 'glossary') navigate({ domainId: domain.id, tab: 'glossary', item: id || undefined });
       else if (kind === 'domain') navigate({ domainId: id, tab: 'overview' });
+      else if (kind === 'prep') navigate({ domainId: domain.id, tab: 'prep', item: id || undefined });
     },
     [domain, navigate],
   );
 
   // Global shortcuts
   useEffect(() => {
-    const tabs: Tab[] = ['overview', 'architecture', 'mocks', 'glossary', 'progress'];
+    const tabs: Tab[] = ['prep', 'overview', 'architecture', 'mocks', 'glossary', 'progress'];
     const on = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -125,6 +131,17 @@ export default function App() {
           <MobileTopBar domain={domain} tab={route.tab} canGoBack={canGoBack} onBack={back} onMenu={() => setMenuOpen(true)} onSearch={() => setPaletteOpen(true)} />
         )}
         <main className="relative min-h-0 min-w-0 flex-1 bg-ink-950">
+          {route.tab === 'prep' &&
+            (prepTrack ? (
+              <PrepView
+                track={prepTrack}
+                api={prepApi}
+                item={route.item}
+                onSelect={(item) => navigate({ domainId: domain.id, tab: 'prep', item })}
+              />
+            ) : (
+              <div className="grid h-full place-items-center text-sm text-ink-400">Add prep/&lt;track&gt;/track.json to create a prep track.</div>
+            ))}
           {route.tab === 'overview' && (
             <SectionReader
               doc={domain.xray}

@@ -33,6 +33,21 @@ That file is published as a private claude.ai Artifact. Open it from the Claude 
 | claude.ai Artifact | Your claude.ai account (synced across devices) |
 | Any other static host | That browser's `localStorage` |
 
+## Screen Prep (prep tracks)
+
+`prep/<track>/` holds interview prep that is about **you**, not about a target system, so it's shared by every domain:
+
+```text
+prep/screen/
+├── track.json         name, description
+├── playbook.md        "read before every call": the run-sheet, what a screen is, call shape, logistics, recovery
+├── questions.md       answer bank: "## Question" + "> group:/time:/priority:" + ### why / prompts / shape / traps
+├── screens/<id>.md    a brief per upcoming call (--- company/role/when/interviewer/stage/salary/links --- header)
+└── user-state.json    your anchors, drafts, practice log, per-call notes (written by the app)
+```
+
+The answer bank deliberately has **no prepared answers**, only prompts. You write 3–5 anchors per question (and optionally a draft in your own words); *Practise out loud* shows only your anchors with a timer, then lets you compare with your draft. Each call page builds a run-sheet from your own anchors (pitch, logistics) plus per-call fields (why this company, your questions, debrief). Calls can also be added in the app. A technical track later is just `prep/technical/`.
+
 ## Features
 
 - **Phase 1 · X-Ray**: sectioned reader for the business/org/role deep dive; every `##` section is a trackable study item.

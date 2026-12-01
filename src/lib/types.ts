@@ -135,6 +135,11 @@ export interface ItemState {
   updatedAt?: string;
   /** Mock-only: number of times practised. */
   attempts?: number;
+  /** Prep: the 3–5 anchor points the answer is built around (one per line). */
+  anchors?: string;
+  /** Prep: free-form fields (call details, "why this company", debrief…). */
+  meta?: Record<string, string>;
+  lastPracticed?: string;
 }
 
 export interface UserState {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { IS_ARTIFACT } from './platform';
 
-export type Tab = 'overview' | 'architecture' | 'mocks' | 'glossary' | 'progress';
-export const TABS: Tab[] = ['overview', 'architecture', 'mocks', 'glossary', 'progress'];
+export type Tab = 'prep' | 'overview' | 'architecture' | 'mocks' | 'glossary' | 'progress';
+export const TABS: Tab[] = ['prep', 'overview', 'architecture', 'mocks', 'glossary', 'progress'];
 
 export interface Route {
   domainId?: string;
@@ -19,7 +19,7 @@ export function parseHash(hash: string): Route {
   const params = new URLSearchParams(query);
   return {
     domainId,
-    tab: TABS.includes(tab as Tab) ? (tab as Tab) : 'overview',
+    tab: TABS.includes(tab as Tab) ? (tab as Tab) : 'prep',
     item,
     focus: params.get('focus') ?? undefined,
   };
@@ -38,7 +38,7 @@ export function toHash(r: Route): string {
  * with an in-app back stack.
  */
 export function useRoute() {
-  const [route, setRoute] = useState<Route>(() => (IS_ARTIFACT ? { tab: 'overview' } : parseHash(window.location.hash)));
+  const [route, setRoute] = useState<Route>(() => (IS_ARTIFACT ? { tab: 'prep' } : parseHash(window.location.hash)));
   const [stack, setStack] = useState<Route[]>([]);
   useEffect(() => {
     if (IS_ARTIFACT) return;

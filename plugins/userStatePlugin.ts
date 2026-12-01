@@ -14,7 +14,9 @@ import path from 'node:path';
 const DOMAIN_ID = /^[a-z0-9][a-z0-9-_]{0,79}$/i;
 const MAX_BODY = 5 * 1024 * 1024;
 
-export function userStatePlugin(domainsDir: string): Plugin {
+export function userStatePlugin(rootDir: string): Plugin {
+  const domainsDir = path.join(rootDir, 'domains');
+  const prepDir = path.join(rootDir, 'prep');
   const handler: Connect.NextHandleFunction = async (req, res, next) => {
     const url = req.url ?? '';
     const match = url.match(/^\/api\/user-state\/([^/?#]+)/);
@@ -26,10 +28,13 @@ export function userStatePlugin(domainsDir: string): Plugin {
     const domainId = decodeURIComponent(match[1]);
     if (!DOMAIN_ID.test(domainId)) return send(res, 400, { error: 'invalid domain id' });
 
-    const domainPath = path.join(domainsDir, domainId);
+    // "prep-<track>" scopes map to prep/<track>/, everything else to domains/<id>/.
+    const isPrep = domainId.startsWith('prep-');
+    const parent = isPrep ? prepDir : domainsDir;
+    const domainPath = path.join(parent, isPrep ? domainId.slice(5) : domainId);
     const statePath = path.join(domainPath, 'user-state.json');
     // Defence in depth against traversal even though the regex already blocks it.
-    if (!statePath.startsWith(domainsDir + path.sep)) return send(res, 400, { error: 'invalid path' });
+    if (!statePath.startsWith(parent + path.sep)) return send(res, 400, { error: 'invalid path' });
 
     try {
       await fs.access(domainPath);

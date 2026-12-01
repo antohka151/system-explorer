@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookA, BookOpen, Boxes, Check, ChevronsUpDown, Cloud, CloudOff, HardDrive, Loader2, Search, Swords, Gauge } from 'lucide-react';
+import { BookA, BookOpen, Boxes, ClipboardCheck, Check, ChevronsUpDown, Cloud, CloudOff, HardDrive, Loader2, Search, Swords, Gauge } from 'lucide-react';
 import type { Domain } from '../lib/types';
 import type { Tab } from '../lib/router';
 import type { UserStateApi } from '../lib/userState';
@@ -8,11 +8,12 @@ import { allEntries, countStatuses } from './ProgressView';
 import { ProgressBar } from './StatusControls';
 
 export const NAV: { tab: Tab; label: string; icon: typeof Boxes; phase?: string; key: string }[] = [
-  { tab: 'overview', label: 'X-Ray', icon: BookOpen, phase: '01', key: '1' },
-  { tab: 'architecture', label: 'C4 Architecture', icon: Boxes, phase: '02', key: '2' },
-  { tab: 'mocks', label: 'Mock Scenarios', icon: Swords, phase: '03', key: '3' },
-  { tab: 'glossary', label: 'Glossary', icon: BookA, key: '4' },
-  { tab: 'progress', label: 'Progress', icon: Gauge, key: '5' },
+  { tab: 'prep', label: 'Screen Prep', icon: ClipboardCheck, key: '1' },
+  { tab: 'overview', label: 'X-Ray', icon: BookOpen, phase: '01', key: '2' },
+  { tab: 'architecture', label: 'C4 Architecture', icon: Boxes, phase: '02', key: '3' },
+  { tab: 'mocks', label: 'Mock Scenarios', icon: Swords, phase: '03', key: '4' },
+  { tab: 'glossary', label: 'Glossary', icon: BookA, key: '5' },
+  { tab: 'progress', label: 'Progress', icon: Gauge, key: '6' },
 ];
 
 export function Sidebar({

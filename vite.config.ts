@@ -4,10 +4,9 @@ import path from 'node:path';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { userStatePlugin } from './plugins/userStatePlugin';
 
-const domainsDir = path.resolve(__dirname, 'domains');
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), userStatePlugin(domainsDir), ...(mode === 'artifact' ? [viteSingleFile()] : [])],
+  plugins: [react(), userStatePlugin(path.resolve(__dirname)), ...(mode === 'artifact' ? [viteSingleFile()] : [])],
   build: mode === 'artifact' ? { outDir: 'dist-artifact', chunkSizeWarningLimit: 4000 } : {
     rollupOptions: {
       output: {
@@ -21,6 +20,6 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     // Saving progress writes user-state.json; never let that trigger a reload.
-    watch: { ignored: ['**/domains/**/user-state.json', '**/*.tmp'] },
+    watch: { ignored: ['**/domains/**/user-state.json', '**/prep/**/user-state.json', '**/*.tmp'] },
   },
 }));
