@@ -4,6 +4,8 @@ import {
   CalendarPlus,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   CircleCheck,
   ExternalLink,
@@ -35,6 +37,22 @@ interface Call {
 }
 
 const PITCH = 'tell-me-about-yourself';
+const likelihood = (q: Section) => Number(q.meta.likelihood ?? 0) || 0;
+const isCore = (q: Section) => likelihood(q) >= 80 || q.meta.priority === 'core';
+/** Sections in the order they come up in a call; questions inside each are sorted by likelihood. */
+const PHASES: { group: string; label: string; hint: string }[] = [
+  { group: 'Opening', label: 'Opening', hint: 'First minutes, usually right after their pitch' },
+  { group: 'Motivation', label: 'Middle · Motivation', hint: 'Why you, why now, why them' },
+  { group: 'Experience', label: 'Middle · Experience', hint: 'What you have done' },
+  { group: 'Logistics', label: 'Logistics', hint: 'Usually toward the end, sometimes up front' },
+  { group: 'Closing', label: 'Closing', hint: 'Last 5 minutes' },
+];
+const phaseIndex = (q: Section) => {
+  const i = PHASES.findIndex((p) => p.group === q.meta.group);
+  return i === -1 ? PHASES.length : i;
+};
+/** Call order first, then likelihood. */
+const byCallOrder = (a: Section, b: Section) => phaseIndex(a) - phaseIndex(b) || likelihood(b) - likelihood(a);
 const WHY_COMPANY = 'why-this-company-this-role';
 const QUESTIONS_SLUG = 'your-questions-for-them';
 
@@ -61,17 +79,8 @@ export function PrepView({
     return [...fromFiles, ...custom].sort((a, b) => (a.meta.when ?? '').localeCompare(b.meta.when ?? ''));
   }, [track.screens, items]);
 
-  const groups = useMemo(() => {
-    const g = new Map<string, Section[]>();
-    for (const q of track.questions) {
-      const k = q.meta.group ?? 'Other';
-      if (!g.has(k)) g.set(k, []);
-      g.get(k)!.push(q);
-    }
-    return [...g.entries()];
-  }, [track.questions]);
-
-  const core = track.questions.filter((q) => q.meta.priority === 'core');
+  const byLikelihood = useMemo(() => [...track.questions].sort(byCallOrder), [track.questions]);
+  const core = byLikelihood.filter(isCore);
   const filled = track.questions.filter((q) => items[`q:${q.slug}`]?.anchors?.trim()).length;
 
   // Default view: the next upcoming call, else the playbook.
@@ -83,8 +92,6 @@ export function PrepView({
     <PrepNav
       track={track}
       calls={calls}
-      groups={groups}
-      items={items}
       current={current}
       filled={filled}
       onSelect={onSelect}
@@ -105,10 +112,27 @@ export function PrepView({
         onDrill={() => setPractice({ queue: core.map((q) => q.slug), idx: 0 })}
       />
     );
+  } else if (kind === 'questions') {
+    content = (
+      <QuestionsIndex
+        questions={byLikelihood}
+        items={items}
+        onOpen={onSelect}
+        onDrill={() => setPractice({ queue: core.map((q) => q.slug), idx: 0 })}
+      />
+    );
   } else if (kind === 'q') {
-    const q = track.questions.find((x) => x.slug === id);
+    const i = byLikelihood.findIndex((x) => x.slug === id);
+    const q = byLikelihood[i];
     content = q ? (
-      <QuestionPage q={q} api={api} onPractice={() => setPractice({ queue: [q.slug], idx: 0 })} />
+      <QuestionPage
+        q={q}
+        api={api}
+        prev={byLikelihood[i - 1]}
+        next={byLikelihood[i + 1]}
+        onOpen={onSelect}
+        onPractice={() => setPractice({ queue: [q.slug], idx: 0 })}
+      />
     ) : (
       <NotFound />
     );
@@ -134,7 +158,7 @@ export function PrepView({
       <div className="min-w-0 flex-1 overflow-y-auto">
         {isMobile && (
           <div className="sticky top-0 z-10 border-b border-ink-800 bg-ink-950/95 px-3 py-2 backdrop-blur">
-            <MobilePicker track={track} calls={calls} groups={groups} current={current} onSelect={onSelect} />
+            <MobilePicker track={track} calls={calls} current={current} onSelect={onSelect} />
           </div>
         )}
         <div key={current} className="animate-in mx-auto max-w-5xl px-4 py-6 md:px-10 md:py-10">
@@ -160,8 +184,6 @@ export function PrepView({
 function PrepNav({
   track,
   calls,
-  groups,
-  items,
   current,
   filled,
   onSelect,
@@ -169,8 +191,6 @@ function PrepNav({
 }: {
   track: PrepTrack;
   calls: Call[];
-  groups: [string, Section[]][];
-  items: Record<string, ItemState>;
   current: string;
   filled: number;
   onSelect: (k: string) => void;
@@ -202,8 +222,17 @@ function PrepNav({
   return (
     <nav className="flex-1 overflow-y-auto p-2">
       {head('Read first')}
-      {row('playbook', track.playbook?.title ?? 'Before every screen', undefined, '10-minute run-sheet')}
+      {row('playbook', track.playbook?.title ?? 'Before every screen', undefined, 'setup, psychology, call shape')}
 
+      {head('Prepare')}
+      {row(
+        'questions',
+        'Screen questions',
+        <span className="mt-0.5 shrink-0 font-mono text-[10px] text-ink-500">
+          {filled}/{track.questions.length}
+        </span>,
+        'by call stage · your anchors',
+      )}
       {head(
         'Calls',
         <button onClick={onAddCall} className="flex items-center gap-1 normal-case tracking-normal text-ink-400 hover:text-accent">
@@ -213,26 +242,6 @@ function PrepNav({
       {calls.map((c) => row(c.key, c.meta.company || 'New call', <WhenBadge when={c.meta.when} />, c.meta.role || c.meta.stage))}
       {!calls.length && <div className="px-2.5 py-1 text-xs text-ink-500">No calls yet.</div>}
 
-      {head('Answer bank', <span className="normal-case tracking-normal text-ink-400">{filled}/{track.questions.length} anchored</span>)}
-      {groups.map(([g, qs]) => (
-        <div key={g}>
-          <div className="px-2.5 pb-0.5 pt-2 text-[11px] text-ink-500">{g}</div>
-          {qs.map((q) => {
-            const st = items[`q:${q.slug}`];
-            const has = !!st?.anchors?.trim();
-            return row(
-              `q:${q.slug}`,
-              q.title,
-              has ? (
-                <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-label="Anchors written" />
-              ) : (
-                <Circle className={cx('mt-0.5 h-3.5 w-3.5 shrink-0', q.meta.priority === 'core' ? 'text-rose-400/70' : 'text-ink-600')} aria-label="No anchors yet" />
-              ),
-              st?.attempts ? `practised ${st.attempts}× · ${relTime(st.lastPracticed)}` : undefined,
-            );
-          })}
-        </div>
-      ))}
     </nav>
   );
 }
@@ -240,13 +249,11 @@ function PrepNav({
 function MobilePicker({
   track,
   calls,
-  groups,
   current,
   onSelect,
 }: {
   track: PrepTrack;
   calls: Call[];
-  groups: [string, Section[]][];
   current: string;
   onSelect: (k: string) => void;
 }) {
@@ -256,22 +263,20 @@ function MobilePicker({
         <optgroup label="Read first">
           <option value="playbook">{track.playbook?.title ?? 'Before every screen'}</option>
         </optgroup>
-        <optgroup label="Calls">
+        <optgroup label="Upcoming calls">
           {calls.map((c) => (
             <option key={c.key} value={c.key}>
               {c.meta.company || 'New call'} {c.meta.when ? `· ${fmtWhen(c.meta.when, true)}` : ''}
             </option>
           ))}
         </optgroup>
-        {groups.map(([g, qs]) => (
-          <optgroup key={g} label={g}>
-            {qs.map((q) => (
-              <option key={q.slug} value={`q:${q.slug}`}>
-                {q.title}
-              </option>
-            ))}
-          </optgroup>
-        ))}
+        <optgroup label="Prepare">
+          <option value="questions">Screen questions</option>
+          {/* Questions are opened from the questions page; only the open one is listed so the picker shows it. */}
+          {current.startsWith('q:') && (
+            <option value={current}>↳ {track.questions.find((q) => `q:${q.slug}` === current)?.title ?? 'Question'}</option>
+          )}
+        </optgroup>
       </select>
       <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-ink-400" />
     </div>
@@ -287,7 +292,7 @@ function PlaybookPage({ track, coreCount, onDrill }: { track: PrepTrack; coreCou
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">{pb?.title ?? 'Before every screen'}</h1>
         <button className="btn-accent" onClick={onDrill} disabled={!coreCount}>
-          <Mic className="h-3.5 w-3.5" /> Drill {coreCount} core answers
+          <Mic className="h-3.5 w-3.5" /> Drill {coreCount} almost-certain questions
         </button>
       </div>
       {pb ? (
@@ -307,15 +312,32 @@ function PlaybookPage({ track, coreCount, onDrill }: { track: PrepTrack; coreCou
   );
 }
 
-function QuestionPage({ q, api, onPractice }: { q: Section; api: UserStateApi; onPractice: () => void }) {
+function QuestionPage({
+  q,
+  api,
+  prev,
+  next,
+  onOpen,
+  onPractice,
+}: {
+  q: Section;
+  api: UserStateApi;
+  prev?: Section;
+  next?: Section;
+  onOpen: (k: string) => void;
+  onPractice: () => void;
+}) {
   const key = `q:${q.slug}`;
   const st = api.state.items[key] ?? {};
   return (
     <>
+      <button className="btn-ghost -ml-2 mb-3 px-2" onClick={() => onOpen('questions')}>
+        <ChevronLeft className="h-3.5 w-3.5" /> All questions
+      </button>
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        {likelihood(q) > 0 && <LikelihoodChip value={likelihood(q)} />}
         {q.meta.group && <span className="chip">{q.meta.group}</span>}
         {q.meta.time && <span className="chip font-mono">{q.meta.time}</span>}
-        {q.meta.priority === 'core' && <span className="chip border-rose-500/40 text-rose-300">asked in almost every screen</span>}
       </div>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl" style={{ textWrap: 'balance' }}>
         {q.title}
@@ -328,7 +350,99 @@ function QuestionPage({ q, api, onPractice }: { q: Section; api: UserStateApi; o
           <AnswerWorkspace itemKey={key} st={st} api={api} onPractice={onPractice} />
         </div>
       </div>
+      <div className="mt-12 flex items-center justify-between gap-2 border-t border-ink-800 pt-6">
+        <button className="btn min-w-0" disabled={!prev} onClick={() => prev && onOpen(`q:${prev.slug}`)}>
+          <ChevronLeft className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{prev?.title ?? 'Previous'}</span>
+        </button>
+        <button className="btn min-w-0" disabled={!next} onClick={() => next && onOpen(`q:${next.slug}`)}>
+          <span className="truncate">{next?.title ?? 'Next'}</span> <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+        </button>
+      </div>
     </>
+  );
+}
+
+function LikelihoodChip({ value }: { value: number }) {
+  const tone = value >= 80 ? 'border-rose-500/40 text-rose-300' : value >= 50 ? 'border-amber-500/40 text-amber-300' : 'text-ink-300';
+  return <span className={cx('chip font-mono', tone)} title="Rough estimate of how often this comes up in a screen">~{value}% likely</span>;
+}
+
+function QuestionsIndex({
+  questions,
+  items,
+  onOpen,
+  onDrill,
+}: {
+  questions: Section[];
+  items: Record<string, ItemState>;
+  onOpen: (k: string) => void;
+  onDrill: () => void;
+}) {
+  const filled = questions.filter((q) => items[`q:${q.slug}`]?.anchors?.trim()).length;
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">Screen questions</h1>
+          <p className="mt-1 text-sm text-ink-400">
+            {questions.length} questions, in the order they come up in a call, most likely first within each part. {filled} have your anchors.
+          </p>
+        </div>
+        <button className="btn-accent" onClick={onDrill}>
+          <Mic className="h-3.5 w-3.5" /> Drill the almost-certain ones
+        </button>
+      </div>
+      <p className="mt-3 text-xs text-ink-500">Likelihoods are rough estimates for 20–30 minute screens for ML engineering roles, not measured data.</p>
+
+      {[...PHASES, { group: '', label: 'Other', hint: '' }].map((t, ti) => {
+        const qs = questions.filter((q) => phaseIndex(q) === ti);
+        if (!qs.length) return null;
+        return (
+          <section key={t.label} className="mt-8">
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <h2 className="text-sm font-semibold text-ink-100">{t.label}</h2>
+              <span className="text-xs text-ink-500">{t.hint}</span>
+            </div>
+            <ul className="divide-y divide-ink-800 overflow-hidden rounded-xl border border-ink-800 bg-ink-900/50">
+              {qs.map((q) => {
+                const st = items[`q:${q.slug}`];
+                const has = !!st?.anchors?.trim();
+                const v = likelihood(q);
+                return (
+                  <li key={q.slug}>
+                    <button onClick={() => onOpen(`q:${q.slug}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-ink-850">
+                      <span className="w-12 shrink-0">
+                        <span className="block font-mono text-sm tabular-nums text-ink-100">{v}%</span>
+                        <span className="mt-1 block h-1 overflow-hidden rounded-full bg-ink-800">
+                          <span className={cx('block h-full', v >= 80 ? 'bg-rose-400' : v >= 50 ? 'bg-amber-400' : 'bg-ink-400')} style={{ width: `${v}%` }} />
+                        </span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-medium text-ink-50">{q.title}</span>
+                        <span className="mt-0.5 block text-[11px] text-ink-500">
+                          {q.meta.time}
+                          {st?.attempts ? ` · practised ${st.attempts}×` : ''}
+                        </span>
+                      </span>
+                      {has ? (
+                        <span className="flex shrink-0 items-center gap-1 text-[11px] text-emerald-400">
+                          <CircleCheck className="h-4 w-4" /> <span className="hidden sm:inline">anchored</span>
+                        </span>
+                      ) : (
+                        <span className="flex shrink-0 items-center gap-1 text-[11px] text-ink-500">
+                          <Circle className="h-4 w-4" /> <span className="hidden sm:inline">to write</span>
+                        </span>
+                      )}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-ink-600" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -427,7 +541,7 @@ function CallPage({
   const logistics = track.questions.filter((q) => q.meta.group === 'Logistics');
   const pitch = track.questions.find((q) => q.slug === PITCH);
   const link = linkOf(meta.links);
-  const coreSlugs = track.questions.filter((q) => q.meta.priority === 'core').map((q) => q.slug);
+  const coreSlugs = [...track.questions].filter(isCore).sort(byCallOrder).map((q) => q.slug);
 
   return (
     <>

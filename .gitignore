@@ -5,3 +5,7 @@ dist
 *.tmp
 *.tar.gz
 dist-artifact
+
+# Personal material: never committed
+prep/
+private/
