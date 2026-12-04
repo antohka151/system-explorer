@@ -75,7 +75,7 @@ export interface PrepTrack {
 
 const pitches = import.meta.glob<Pitch>('/prep/*/pitch.json', { eager: true, import: 'default' });
 const answerFiles = import.meta.glob<Pitch>('/prep/*/answers/*.json', { eager: true, import: 'default' });
-const ANSWER_ORDER = ['compensation', 'location', 'other-processes'];
+const ANSWER_ORDER = ['compensation', 'location', 'other-processes', 'questions'];
 const tracks = import.meta.glob<TrackJson>('/prep/*/track.json', { eager: true, import: 'default' });
 const states = import.meta.glob<Partial<UserState>>('/prep/*/user-state.json', { eager: true, import: 'default' });
 const md = import.meta.glob<string>(['/prep/*/*.md', '/prep/*/screens/*.md'], { eager: true, query: '?raw', import: 'default' });
