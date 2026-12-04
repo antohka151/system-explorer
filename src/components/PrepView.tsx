@@ -4,29 +4,17 @@ import {
   CalendarPlus,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  CircleCheck,
   ExternalLink,
-  Eye,
-  EyeOff,
   Mic,
-  Pause,
-  Play,
-  RotateCcw,
   Trash2,
-  X,
 } from 'lucide-react';
-import type { ItemState } from '../lib/types';
 import type { UserStateApi } from '../lib/userState';
-import { type PrepTrack, type ScreenBrief, targetSeconds } from '../lib/prep';
+import { type PrepTrack, type ScreenBrief } from '../lib/prep';
 import { useIsMobile } from '../lib/router';
-import { cx, relTime } from '../lib/ui';
+import { cx } from '../lib/ui';
 import { Markdown } from './Markdown';
 import { PitchPage } from './PitchPage';
 
-type Section = { slug: string; title: string; body: string; meta: Record<string, string> };
 
 /** A call: a brief shipped as a file, or one you added in the app. */
 interface Call {
@@ -36,26 +24,6 @@ interface Call {
   meta: Record<string, string>;
   brief?: ScreenBrief;
 }
-
-const PITCH = 'tell-me-about-yourself';
-const likelihood = (q: Section) => Number(q.meta.likelihood ?? 0) || 0;
-const isCore = (q: Section) => likelihood(q) >= 80 || q.meta.priority === 'core';
-/** Sections in the order they come up in a call; questions inside each are sorted by likelihood. */
-const PHASES: { group: string; label: string; hint: string }[] = [
-  { group: 'Opening', label: 'Opening', hint: 'First minutes, usually right after their pitch' },
-  { group: 'Motivation', label: 'Middle · Motivation', hint: 'Why you, why now, why them' },
-  { group: 'Experience', label: 'Middle · Experience', hint: 'What you have done' },
-  { group: 'Logistics', label: 'Logistics', hint: 'Usually toward the end, sometimes up front' },
-  { group: 'Closing', label: 'Closing', hint: 'Last 5 minutes' },
-];
-const phaseIndex = (q: Section) => {
-  const i = PHASES.findIndex((p) => p.group === q.meta.group);
-  return i === -1 ? PHASES.length : i;
-};
-/** Call order first, then likelihood. */
-const byCallOrder = (a: Section, b: Section) => phaseIndex(a) - phaseIndex(b) || likelihood(b) - likelihood(a);
-const WHY_COMPANY = 'why-this-company-this-role';
-const QUESTIONS_SLUG = 'your-questions-for-them';
 
 export function PrepView({
   track,
@@ -69,7 +37,6 @@ export function PrepView({
   onSelect: (item: string) => void;
 }) {
   const isMobile = useIsMobile();
-  const [practice, setPractice] = useState<{ queue: string[]; idx: number } | null>(null);
   const items = api.state.items;
 
   const calls = useMemo<Call[]>(() => {
@@ -80,21 +47,15 @@ export function PrepView({
     return [...fromFiles, ...custom].sort((a, b) => (a.meta.when ?? '').localeCompare(b.meta.when ?? ''));
   }, [track.screens, items]);
 
-  const byLikelihood = useMemo(() => [...track.questions].sort(byCallOrder), [track.questions]);
-  const core = byLikelihood.filter(isCore);
-  const filled = track.questions.filter((q) => items[`q:${q.slug}`]?.anchors?.trim()).length;
-
-  // Default view: the next upcoming call, else the playbook.
-  const nextCall = calls.find((c) => !c.meta.when || new Date(c.meta.when).getTime() > Date.now() - 2 * 3600_000);
-  const current = item ?? (nextCall ? nextCall.key : 'playbook');
-  const [kind, id] = current.includes(':') ? [current.slice(0, current.indexOf(':')), current.slice(current.indexOf(':') + 1)] : [current, ''];
+  // Default view: your pitch (the thing you read before every call).
+  const current = item ?? (track.pitch ? 'pitch' : 'playbook');
+  const kind = current.includes(':') ? current.slice(0, current.indexOf(':')) : current;
 
   const nav = (
     <PrepNav
       track={track}
       calls={calls}
       current={current}
-      filled={filled}
       onSelect={onSelect}
       onAddCall={() => {
         const cid = Math.random().toString(36).slice(2, 9);
@@ -108,47 +69,15 @@ export function PrepView({
   if (kind === 'pitch') {
     content = track.pitch ? <PitchPage pitch={track.pitch} api={api} /> : <NotFound />;
   } else if (kind === 'playbook') {
-    content = (
-      <PlaybookPage
-        track={track}
-        coreCount={core.length}
-        onDrill={() => setPractice({ queue: core.map((q) => q.slug), idx: 0 })}
-      />
-    );
-  } else if (kind === 'questions') {
-    content = (
-      <QuestionsIndex
-        questions={byLikelihood}
-        items={items}
-        onOpen={onSelect}
-        onDrill={() => setPractice({ queue: core.map((q) => q.slug), idx: 0 })}
-      />
-    );
-  } else if (kind === 'q') {
-    const i = byLikelihood.findIndex((x) => x.slug === id);
-    const q = byLikelihood[i];
-    content = q ? (
-      <QuestionPage
-        q={q}
-        api={api}
-        prev={byLikelihood[i - 1]}
-        next={byLikelihood[i + 1]}
-        onOpen={onSelect}
-        onPractice={() => setPractice({ queue: [q.slug], idx: 0 })}
-      />
-    ) : (
-      <NotFound />
-    );
+    content = <PlaybookPage track={track} />;
   } else if (kind === 'screen' || kind === 'custom') {
     const call = calls.find((c) => c.key === current);
     content = call ? (
       <CallPage
         call={call}
-        track={track}
         api={api}
         onOpen={onSelect}
-        onPractice={(slugs) => setPractice({ queue: slugs, idx: 0 })}
-        onDeleted={() => onSelect('playbook')}
+        onDeleted={() => onSelect('pitch')}
       />
     ) : (
       <NotFound />
@@ -168,16 +97,6 @@ export function PrepView({
           {content}
         </div>
       </div>
-      {practice && (
-        <PracticeOverlay
-          track={track}
-          api={api}
-          queue={practice.queue}
-          idx={practice.idx}
-          onIdx={(i) => setPractice({ ...practice, idx: i })}
-          onClose={() => setPractice(null)}
-        />
-      )}
     </div>
   );
 }
@@ -188,14 +107,12 @@ function PrepNav({
   track,
   calls,
   current,
-  filled,
   onSelect,
   onAddCall,
 }: {
   track: PrepTrack;
   calls: Call[];
   current: string;
-  filled: number;
   onSelect: (k: string) => void;
   onAddCall: () => void;
 }) {
@@ -233,15 +150,6 @@ function PrepNav({
       {head('Read first')}
       {row('playbook', track.playbook?.title ?? 'Before every screen', undefined, 'setup, psychology, call shape')}
 
-      {head('Prepare')}
-      {row(
-        'questions',
-        'Screen questions',
-        <span className="mt-0.5 shrink-0 font-mono text-[10px] text-ink-500">
-          {filled}/{track.questions.length}
-        </span>,
-        'by call stage · your anchors',
-      )}
       {head(
         'Calls',
         <button onClick={onAddCall} className="flex items-center gap-1 normal-case tracking-normal text-ink-400 hover:text-accent">
@@ -284,13 +192,6 @@ function MobilePicker({
             </option>
           ))}
         </optgroup>
-        <optgroup label="Prepare">
-          <option value="questions">Screen questions</option>
-          {/* Questions are opened from the questions page; only the open one is listed so the picker shows it. */}
-          {current.startsWith('q:') && (
-            <option value={current}>↳ {track.questions.find((q) => `q:${q.slug}` === current)?.title ?? 'Question'}</option>
-          )}
-        </optgroup>
       </select>
       <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-ink-400" />
     </div>
@@ -299,15 +200,12 @@ function MobilePicker({
 
 // ---------------------------------------------------------------- pages
 
-function PlaybookPage({ track, coreCount, onDrill }: { track: PrepTrack; coreCount: number; onDrill: () => void }) {
+function PlaybookPage({ track }: { track: PrepTrack }) {
   const pb = track.playbook;
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">{pb?.title ?? 'Before every screen'}</h1>
-        <button className="btn-accent" onClick={onDrill} disabled={!coreCount}>
-          <Mic className="h-3.5 w-3.5" /> Drill {coreCount} almost-certain questions
-        </button>
       </div>
       {pb ? (
         <>
@@ -326,201 +224,6 @@ function PlaybookPage({ track, coreCount, onDrill }: { track: PrepTrack; coreCou
   );
 }
 
-function QuestionPage({
-  q,
-  api,
-  prev,
-  next,
-  onOpen,
-  onPractice,
-}: {
-  q: Section;
-  api: UserStateApi;
-  prev?: Section;
-  next?: Section;
-  onOpen: (k: string) => void;
-  onPractice: () => void;
-}) {
-  const key = `q:${q.slug}`;
-  const st = api.state.items[key] ?? {};
-  return (
-    <>
-      <button className="btn-ghost -ml-2 mb-3 px-2" onClick={() => onOpen('questions')}>
-        <ChevronLeft className="h-3.5 w-3.5" /> All questions
-      </button>
-      <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        {likelihood(q) > 0 && <LikelihoodChip value={likelihood(q)} />}
-        {q.meta.group && <span className="chip">{q.meta.group}</span>}
-        {q.meta.time && <span className="chip font-mono">{q.meta.time}</span>}
-      </div>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl" style={{ textWrap: 'balance' }}>
-        {q.title}
-      </h1>
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0">
-          <Markdown>{q.body}</Markdown>
-        </div>
-        <div className="lg:sticky lg:top-6 lg:self-start">
-          <AnswerWorkspace itemKey={key} st={st} api={api} onPractice={onPractice} />
-        </div>
-      </div>
-      <div className="mt-12 flex items-center justify-between gap-2 border-t border-ink-800 pt-6">
-        <button className="btn min-w-0" disabled={!prev} onClick={() => prev && onOpen(`q:${prev.slug}`)}>
-          <ChevronLeft className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{prev?.title ?? 'Previous'}</span>
-        </button>
-        <button className="btn min-w-0" disabled={!next} onClick={() => next && onOpen(`q:${next.slug}`)}>
-          <span className="truncate">{next?.title ?? 'Next'}</span> <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-        </button>
-      </div>
-    </>
-  );
-}
-
-function LikelihoodChip({ value }: { value: number }) {
-  const tone = value >= 80 ? 'border-rose-500/40 text-rose-300' : value >= 50 ? 'border-amber-500/40 text-amber-300' : 'text-ink-300';
-  return <span className={cx('chip font-mono', tone)} title="Rough estimate of how often this comes up in a screen">~{value}% likely</span>;
-}
-
-function QuestionsIndex({
-  questions,
-  items,
-  onOpen,
-  onDrill,
-}: {
-  questions: Section[];
-  items: Record<string, ItemState>;
-  onOpen: (k: string) => void;
-  onDrill: () => void;
-}) {
-  const filled = questions.filter((q) => items[`q:${q.slug}`]?.anchors?.trim()).length;
-  return (
-    <div className="mx-auto max-w-3xl">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">Screen questions</h1>
-          <p className="mt-1 text-sm text-ink-400">
-            {questions.length} questions, in the order they come up in a call, most likely first within each part. {filled} have your anchors.
-          </p>
-        </div>
-        <button className="btn-accent" onClick={onDrill}>
-          <Mic className="h-3.5 w-3.5" /> Drill the almost-certain ones
-        </button>
-      </div>
-      <p className="mt-3 text-xs text-ink-500">Likelihoods are rough estimates for 20–30 minute screens for ML engineering roles, not measured data.</p>
-
-      {[...PHASES, { group: '', label: 'Other', hint: '' }].map((t, ti) => {
-        const qs = questions.filter((q) => phaseIndex(q) === ti);
-        if (!qs.length) return null;
-        return (
-          <section key={t.label} className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <h2 className="text-sm font-semibold text-ink-100">{t.label}</h2>
-              <span className="text-xs text-ink-500">{t.hint}</span>
-            </div>
-            <ul className="divide-y divide-ink-800 overflow-hidden rounded-xl border border-ink-800 bg-ink-900/50">
-              {qs.map((q) => {
-                const st = items[`q:${q.slug}`];
-                const has = !!st?.anchors?.trim();
-                const v = likelihood(q);
-                return (
-                  <li key={q.slug}>
-                    <button onClick={() => onOpen(`q:${q.slug}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-ink-850">
-                      <span className="w-12 shrink-0">
-                        <span className="block font-mono text-sm tabular-nums text-ink-100">{v}%</span>
-                        <span className="mt-1 block h-1 overflow-hidden rounded-full bg-ink-800">
-                          <span className={cx('block h-full', v >= 80 ? 'bg-rose-400' : v >= 50 ? 'bg-amber-400' : 'bg-ink-400')} style={{ width: `${v}%` }} />
-                        </span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-medium text-ink-50">{q.title}</span>
-                        <span className="mt-0.5 block text-[11px] text-ink-500">
-                          {q.meta.time}
-                          {st?.attempts ? ` · practised ${st.attempts}×` : ''}
-                        </span>
-                      </span>
-                      {has ? (
-                        <span className="flex shrink-0 items-center gap-1 text-[11px] text-emerald-400">
-                          <CircleCheck className="h-4 w-4" /> <span className="hidden sm:inline">anchored</span>
-                        </span>
-                      ) : (
-                        <span className="flex shrink-0 items-center gap-1 text-[11px] text-ink-500">
-                          <Circle className="h-4 w-4" /> <span className="hidden sm:inline">to write</span>
-                        </span>
-                      )}
-                      <ChevronRight className="h-4 w-4 shrink-0 text-ink-600" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-function AnswerWorkspace({ itemKey, st, api, onPractice }: { itemKey: string; st: ItemState; api: UserStateApi; onPractice: () => void }) {
-  const [anchors, setAnchors] = useState(st.anchors ?? '');
-  const [draft, setDraft] = useState(st.notes ?? '');
-  const [showDraft, setShowDraft] = useState(!!st.notes);
-  useEffect(() => setAnchors(st.anchors ?? ''), [itemKey, st.anchors]);
-  useEffect(() => setDraft(st.notes ?? ''), [itemKey, st.notes]);
-  const lines = anchors.split('\n').filter((l) => l.trim()).length;
-
-  return (
-    <div className="space-y-4 rounded-xl border border-accent/30 bg-accent/[0.04] p-4">
-      <div>
-        <label htmlFor={`anchors-${itemKey}`} className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-300">
-          Your anchors
-          <span className={cx('font-mono normal-case tracking-normal', lines >= 3 && lines <= 5 ? 'text-emerald-400' : 'text-ink-500')}>{lines} / 3–5</span>
-        </label>
-        <p className="mb-2 mt-1 text-xs text-ink-400">One per line, a word or two each, in the order you'll say them. This is what you read before the call.</p>
-        <textarea
-          id={`anchors-${itemKey}`}
-          className="input min-h-[132px] resize-y font-mono text-[14px] leading-7"
-          value={anchors}
-          onChange={(e) => {
-            setAnchors(e.target.value);
-            api.updateItem(itemKey, { anchors: e.target.value });
-          }}
-        />
-      </div>
-
-      <div>
-        <button className="flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-300" onClick={() => setShowDraft((v) => !v)}>
-          Your words (optional draft)
-          <ChevronDown className={cx('h-3.5 w-3.5 transition', showDraft && 'rotate-180')} />
-        </button>
-        {showDraft && (
-          <>
-            <p className="mb-2 mt-1 text-xs text-ink-400">For building the answer, not for reading out. Write it the way you'd say it.</p>
-            <textarea
-              id={`draft-${itemKey}`}
-              className="input min-h-[180px] resize-y text-[14px] leading-6"
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                api.updateItem(itemKey, { notes: e.target.value });
-              }}
-            />
-          </>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-2 border-t border-ink-700/60 pt-3">
-        <span className="text-[11px] text-ink-500">
-          {st.attempts ? `Practised ${st.attempts}× · ${relTime(st.lastPracticed)}` : 'Not practised yet'}
-          {st.confidence ? ` · confidence ${st.confidence}/5` : ''}
-        </span>
-        <button className="btn-accent" onClick={onPractice} disabled={!anchors.trim()} title={anchors.trim() ? '' : 'Write your anchors first'}>
-          <Mic className="h-3.5 w-3.5" /> Practise out loud
-        </button>
-      </div>
-    </div>
-  );
-}
-
 const CALL_FIELDS: { key: string; label: string; type?: string; placeholder?: string }[] = [
   { key: 'company', label: 'Company' },
   { key: 'role', label: 'Role' },
@@ -533,17 +236,13 @@ const CALL_FIELDS: { key: string; label: string; type?: string; placeholder?: st
 
 function CallPage({
   call,
-  track,
   api,
   onOpen,
-  onPractice,
   onDeleted,
 }: {
   call: Call;
-  track: PrepTrack;
   api: UserStateApi;
   onOpen: (k: string) => void;
-  onPractice: (slugs: string[]) => void;
   onDeleted: () => void;
 }) {
   const st = api.state.items[call.key] ?? {};
@@ -552,10 +251,7 @@ function CallPage({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const setMine = (k: string, v: string) => api.updateItem(call.key, (i) => ({ meta: { ...(i.meta ?? {}), [k]: v } }));
 
-  const logistics = track.questions.filter((q) => q.meta.group === 'Logistics');
-  const pitch = track.questions.find((q) => q.slug === PITCH);
   const link = linkOf(meta.links);
-  const coreSlugs = [...track.questions].filter(isCore).sort(byCallOrder).map((q) => q.slug);
 
   return (
     <>
@@ -566,8 +262,8 @@ function CallPage({
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">{meta.company || 'New call'}</h1>
           {meta.role && <div className="mt-1 text-sm text-ink-300">{meta.role}</div>}
         </div>
-        <button className="btn-accent" onClick={() => onPractice(coreSlugs)}>
-          <Mic className="h-3.5 w-3.5" /> Drill core answers
+        <button className="btn-accent" onClick={() => onOpen('pitch')}>
+          <Mic className="h-3.5 w-3.5" /> Your pitch
         </button>
       </div>
 
@@ -640,39 +336,21 @@ function CallPage({
       <section className="mt-6 rounded-xl border border-accent/30 bg-accent/[0.04] p-4 md:p-5">
         <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink-300">Your run-sheet · read this last</h2>
         <div className="mt-3 grid gap-5 md:grid-cols-2">
-          <AnchorBlock title="Pitch" slug={PITCH} st={api.state.items[`q:${PITCH}`]} onOpen={onOpen} exists={!!pitch} />
+          <div>
+            <FieldLabel>Your pitch</FieldLabel>
+            <button onClick={() => onOpen('pitch')} className="btn mt-1.5">
+              <Mic className="h-3.5 w-3.5" /> Open your pitch
+            </button>
+          </div>
           <div>
             <FieldLabel htmlFor={`why-${call.id}`}>Why this company · your words</FieldLabel>
             <textarea
               id={`why-${call.id}`}
               className="input mt-1.5 min-h-[110px] resize-y font-mono text-[13px] leading-6"
-              placeholder="Anchors for why *this* company. Prompts are in the brief below and on the answer-bank page."
+              placeholder="Why *this* company, in your own words."
               value={mine.why ?? ''}
               onChange={(e) => setMine('why', e.target.value)}
             />
-            <button className="mt-1 text-[11px] text-ink-500 hover:text-accent" onClick={() => onOpen(`q:${WHY_COMPANY}`)}>
-              Reusable reasons →
-            </button>
-          </div>
-          <div>
-            <FieldLabel>Logistics</FieldLabel>
-            <ul className="mt-1.5 space-y-2">
-              {logistics.map((q) => {
-                const a = api.state.items[`q:${q.slug}`]?.anchors?.trim();
-                return (
-                  <li key={q.slug}>
-                    <button onClick={() => onOpen(`q:${q.slug}`)} className="text-left text-xs text-ink-400 hover:text-accent">
-                      {q.title}
-                    </button>
-                    {a ? (
-                      <div className="whitespace-pre-wrap font-mono text-[13px] leading-6 text-ink-100">{a}</div>
-                    ) : (
-                      <div className="text-xs text-amber-300/80">Not written yet</div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
           </div>
           <div>
             <FieldLabel htmlFor={`qs-${call.id}`}>Your questions for them</FieldLabel>
@@ -683,9 +361,6 @@ function CallPage({
               value={mine.questions ?? ''}
               onChange={(e) => setMine('questions', e.target.value)}
             />
-            <button className="mt-1 text-[11px] text-ink-500 hover:text-accent" onClick={() => onOpen(`q:${QUESTIONS_SLUG}`)}>
-              How to choose good questions →
-            </button>
           </div>
         </div>
       </section>
@@ -738,201 +413,6 @@ function CallPage({
         />
       </section>
     </>
-  );
-}
-
-function AnchorBlock({ title, slug, st, onOpen, exists }: { title: string; slug: string; st?: ItemState; onOpen: (k: string) => void; exists: boolean }) {
-  const a = st?.anchors?.trim();
-  return (
-    <div>
-      <FieldLabel>{title}</FieldLabel>
-      {a ? (
-        <ol className="mt-1.5 space-y-1">
-          {a.split('\n').filter((l) => l.trim()).map((l, i) => (
-            <li key={i} className="flex gap-2 font-mono text-[14px] leading-6 text-ink-50">
-              <span className="w-4 shrink-0 text-ink-500">{i + 1}</span>
-              <span className="min-w-0">{l}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <div className="mt-1.5 text-sm text-amber-300/80">Not written yet.</div>
-      )}
-      {exists && (
-        <button className="mt-1 text-[11px] text-ink-500 hover:text-accent" onClick={() => onOpen(`q:${slug}`)}>
-          {a ? 'Edit / practise →' : 'Write your anchors →'}
-        </button>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- practice
-
-function PracticeOverlay({
-  track,
-  api,
-  queue,
-  idx,
-  onIdx,
-  onClose,
-}: {
-  track: PrepTrack;
-  api: UserStateApi;
-  queue: string[];
-  idx: number;
-  onIdx: (i: number) => void;
-  onClose: () => void;
-}) {
-  const q = track.questions.find((x) => x.slug === queue[idx]);
-  const key = q ? `q:${q.slug}` : '';
-  const st = api.state.items[key] ?? {};
-  const [running, setRunning] = useState(true);
-  const [secs, setSecs] = useState(0);
-  const [showWords, setShowWords] = useState(false);
-  const [rated, setRated] = useState(false);
-
-  useEffect(() => {
-    setSecs(0);
-    setRunning(true);
-    setShowWords(false);
-    setRated(false);
-  }, [idx]);
-  useEffect(() => {
-    if (!running) return;
-    const t = window.setInterval(() => setSecs((s) => s + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [running]);
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [onClose]);
-
-  if (!q) return null;
-  const target = targetSeconds(q.meta.time);
-  const over = secs > target;
-  const anchors = (st.anchors ?? '').split('\n').filter((l) => l.trim());
-  const last = idx >= queue.length - 1;
-
-  const rate = (n: number) => {
-    setRunning(false);
-    setRated(true);
-    api.updateItem(key, (i) => ({ confidence: n, attempts: (i.attempts ?? 0) + 1, lastPracticed: new Date().toISOString() }));
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col bg-ink-950"
-      style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-      role="dialog"
-      aria-label="Practise out loud"
-    >
-      <div className="flex items-center justify-between border-b border-ink-800 px-4 py-3">
-        <span className="text-xs text-ink-400">
-          Say it out loud · {idx + 1} / {queue.length}
-        </span>
-        <button className="btn-ghost px-1.5" onClick={onClose} aria-label="Close practice">
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-      <div className="flex-1 overflow-y-auto px-4 py-8">
-        <div className="mx-auto max-w-2xl">
-          <div className="text-[11px] uppercase tracking-wider text-ink-500">
-            {q.meta.group} · target {q.meta.time}
-          </div>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl" style={{ textWrap: 'balance' }}>
-            “{q.title}”
-          </h2>
-
-          <div className="mt-6 flex items-center gap-3">
-            <span className={cx('font-mono text-3xl tabular-nums', over ? 'text-amber-300' : 'text-ink-50')}>
-              {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}
-            </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-800">
-              <div className={cx('h-full transition-all', over ? 'bg-amber-400' : 'bg-accent')} style={{ width: `${Math.min(100, (secs / target) * 100)}%` }} />
-            </div>
-            <button className="btn" onClick={() => setRunning((r) => !r)} aria-label={running ? 'Pause' : 'Resume'}>
-              {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            </button>
-            <button className="btn-ghost" onClick={() => setSecs(0)} aria-label="Restart timer">
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          {over && <div className="mt-1 text-xs text-amber-300/90">Past the target: wrap up in one sentence.</div>}
-
-          <div className="mt-8">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">Your anchors</div>
-            {anchors.length ? (
-              <ol className="mt-3 space-y-3">
-                {anchors.map((a, i) => (
-                  <li key={i} className="flex gap-3 text-xl font-medium text-ink-50 md:text-2xl">
-                    <span className="w-6 shrink-0 font-mono text-base text-ink-500 md:text-lg">{i + 1}</span>
-                    <span className="min-w-0">{a}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-3 text-sm text-amber-300/80">No anchors for this one yet. Answer from the prompts, then write your anchors.</p>
-            )}
-          </div>
-
-          {st.notes?.trim() && (
-            <div className="mt-8">
-              <button className="btn" onClick={() => setShowWords((v) => !v)}>
-                {showWords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                {showWords ? 'Hide my draft' : 'After you answer: compare with my draft'}
-              </button>
-              {showWords && <div className="mt-3 whitespace-pre-wrap rounded-lg border border-ink-700 bg-ink-900 p-4 text-[15px] leading-7 text-ink-200">{st.notes}</div>}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="border-t border-ink-800 px-4 py-3">
-        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
-          {!rated ? (
-            <>
-              <span className="text-xs text-ink-400">How did that feel?</span>
-              <div className="flex gap-1.5">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} className="btn min-w-9 justify-center" onClick={() => rate(n)} aria-label={`Confidence ${n} of 5`}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <span className="flex items-center gap-1.5 text-xs text-emerald-300">
-                <Check className="h-3.5 w-3.5" /> Logged
-              </span>
-              <div className="flex gap-2">
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setSecs(0);
-                    setRunning(true);
-                    setRated(false);
-                    setShowWords(false);
-                  }}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Again
-                </button>
-                {last ? (
-                  <button className="btn-accent" onClick={onClose}>
-                    Done
-                  </button>
-                ) : (
-                  <button className="btn-accent" onClick={() => onIdx(idx + 1)}>
-                    Next question
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }
 
