@@ -23,10 +23,11 @@ interface PitchState {
 }
 
 // v2: slot options were rewritten; old saved picks would override the new defaults.
-const stateKey = (presetId: string) => `pitch:v2:${presetId}`;
+// Answers (compensation, location…) get their own namespace so presets with the same id don't collide.
+const stateKey = (ns: string, presetId: string) => (ns === 'pitch' ? `pitch:v2:${presetId}` : `${ns}:${presetId}`);
 
-function loadState(api: UserStateApi, preset: PitchPreset): PitchState {
-  const meta = api.state.items[stateKey(preset.id)]?.meta;
+function loadState(api: UserStateApi, ns: string, preset: PitchPreset): PitchState {
+  const meta = api.state.items[stateKey(ns, preset.id)]?.meta;
   const parse = <T,>(s: string | undefined, fallback: T): T => {
     try {
       return s ? (JSON.parse(s) as T) : fallback;
@@ -74,9 +75,11 @@ function writeLs(key: string, v: boolean) {
 }
 
 export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
+  const ns = pitch.id ? `answer:${pitch.id}` : 'pitch';
+  const target = pitch.targetSeconds ?? 90;
   const [presetId, setPresetId] = useState(() => {
     try {
-      const saved = localStorage.getItem('se:pitch-preset');
+      const saved = localStorage.getItem(`se:${ns}-preset`);
       if (saved && pitch.presets.some((p) => p.id === saved)) return saved;
     } catch {
       /* ignore */
@@ -84,14 +87,14 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
     return pitch.presets.find((p) => p.id !== 'template')?.id ?? pitch.presets[0].id;
   });
   const preset = pitch.presets.find((p) => p.id === presetId) ?? pitch.presets[0];
-  const st = loadState(api, preset);
+  const st = loadState(api, ns, preset);
   const [anchorsOnly, setAnchorsOnly] = useState(false);
   const [customizing, setCustomizing] = useState(() => readLs('se:pitch-customize', false));
 
   const choosePreset = (id: string) => {
     setPresetId(id);
     try {
-      localStorage.setItem('se:pitch-preset', id);
+      localStorage.setItem(`se:${ns}-preset`, id);
     } catch {
       /* ignore */
     }
@@ -99,7 +102,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
 
   const save = (next: Partial<PitchState>) => {
     const merged = { ...st, ...next };
-    api.updateItem(stateKey(preset.id), (i) => ({
+    api.updateItem(stateKey(ns, preset.id), (i) => ({
       meta: { ...(i.meta ?? {}), picks: JSON.stringify(merged.picks), why: String(merged.why), customs: JSON.stringify(merged.customs) },
     }));
   };
@@ -129,7 +132,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
   const paragraphs = useMemo(() => assemble(pitch, st, whyText), [pitch, st, whyText]);
   const words = paragraphs.map(plain).join(' ').split(/\s+/).filter(Boolean).length;
   const seconds = Math.round((words / WORDS_PER_MIN) * 60);
-  const tooLong = seconds > 95;
+  const tooLong = seconds > target + 5;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -159,7 +162,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
       <div className="mt-5 rounded-xl border border-accent/30 bg-ink-900/80 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className={cx('font-mono text-[11px]', tooLong ? 'text-amber-300' : 'text-ink-500')}>
-            {preset.name} · {words} words · ~{seconds}s{tooLong ? ' · over 90s' : ''}
+            {preset.name} · {words} words · ~{seconds}s{tooLong ? ` · over ${target}s` : ''}
           </div>
           <div className="flex rounded-lg border border-ink-700 bg-ink-950 p-0.5 text-xs">
             <button onClick={() => setAnchorsOnly(false)} className={cx('flex items-center gap-1 rounded-md px-2 py-1', !anchorsOnly ? 'bg-ink-800 text-ink-50' : 'text-ink-400')}>
@@ -189,7 +192,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
             ))}
           </div>
         )}
-        <StopWatch target={90} />
+        <StopWatch target={target} />
       </div>
 
       {/* Customisation, below and collapsed by default */}
@@ -202,7 +205,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
         aria-expanded={customizing}
       >
         <span className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-accent" /> Customize this pitch
+          <SlidersHorizontal className="h-4 w-4 text-accent" /> {pitch.id ? 'Customize this answer' : 'Customize this pitch'}
         </span>
         <ChevronDown className={cx('h-4 w-4 transition', customizing && 'rotate-180')} />
       </button>

@@ -48,7 +48,11 @@ export interface PitchPreset {
   notes?: string;
 }
 export interface Pitch {
+  /** Set on answers (prep/<track>/answers/<id>.json); the main pitch has none. */
+  id?: string;
   title: string;
+  /** Spoken-length target in seconds (default 90). */
+  targetSeconds?: number;
   intro?: string;
   rules?: string[];
   slots: PitchSlot[];
@@ -63,9 +67,13 @@ export interface PrepTrack {
   screens: ScreenBrief[];
   seedState?: Partial<UserState>;
   pitch?: Pitch;
+  /** Ready answers to common logistics questions, built like the pitch. */
+  answers: Pitch[];
 }
 
 const pitches = import.meta.glob<Pitch>('/prep/*/pitch.json', { eager: true, import: 'default' });
+const answerFiles = import.meta.glob<Pitch>('/prep/*/answers/*.json', { eager: true, import: 'default' });
+const ANSWER_ORDER = ['compensation', 'location'];
 const tracks = import.meta.glob<TrackJson>('/prep/*/track.json', { eager: true, import: 'default' });
 const states = import.meta.glob<Partial<UserState>>('/prep/*/user-state.json', { eager: true, import: 'default' });
 const md = import.meta.glob<string>(['/prep/*/*.md', '/prep/*/screens/*.md'], { eager: true, query: '?raw', import: 'default' });
@@ -100,6 +108,13 @@ export const PREP_TRACKS: PrepTrack[] = Object.entries(tracks)
       screens,
       seedState: states[`${base}/user-state.json`],
       pitch: pitches[`${base}/pitch.json`],
+      answers: Object.entries(answerFiles)
+        .filter(([k]) => k.startsWith(`${base}/answers/`))
+        .map(([k, a]) => ({ ...a, id: a.id ?? k.split('/').pop()!.replace(/\.json$/, '') }))
+        .sort((a, b) => {
+          const ia = ANSWER_ORDER.indexOf(a.id!), ib = ANSWER_ORDER.indexOf(b.id!);
+          return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+        }),
     };
   })
   .sort((a, b) => a.id.localeCompare(b.id));

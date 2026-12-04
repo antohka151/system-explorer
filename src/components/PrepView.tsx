@@ -68,6 +68,9 @@ export function PrepView({
   let content: ReactNode;
   if (kind === 'pitch') {
     content = track.pitch ? <PitchPage pitch={track.pitch} api={api} /> : <NotFound />;
+  } else if (kind === 'answer') {
+    const ans = track.answers.find((a) => `answer:${a.id}` === current);
+    content = ans ? <PitchPage key={ans.id} pitch={ans} api={api} /> : <NotFound />;
   } else if (kind === 'playbook') {
     content = <PlaybookPage track={track} />;
   } else if (kind === 'screen' || kind === 'custom') {
@@ -145,6 +148,7 @@ function PrepNav({
         <>
           {head('Your story')}
           {row('pitch', track.pitch.title, undefined, 'tell me about yourself, per role')}
+          {track.answers.map((a) => row(`answer:${a.id}`, a.title, undefined, 'ready answer'))}
         </>
       )}
       {head('Read first')}
@@ -180,6 +184,11 @@ function MobilePicker({
         {track.pitch && (
           <optgroup label="Your story">
             <option value="pitch">{track.pitch.title}</option>
+            {track.answers.map((a) => (
+              <option key={a.id} value={`answer:${a.id}`}>
+                {a.title}
+              </option>
+            ))}
           </optgroup>
         )}
         <optgroup label="Read first">
