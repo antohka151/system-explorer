@@ -22,7 +22,8 @@ interface PitchState {
   customs: Record<string, string>;
 }
 
-const stateKey = (presetId: string) => `pitch:${presetId}`;
+// v2: slot options were rewritten; old saved picks would override the new defaults.
+const stateKey = (presetId: string) => `pitch:v2:${presetId}`;
 
 function loadState(api: UserStateApi, preset: PitchPreset): PitchState {
   const meta = api.state.items[stateKey(preset.id)]?.meta;
