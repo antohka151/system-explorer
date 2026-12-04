@@ -22,6 +22,39 @@ export interface ScreenBrief {
   doc: MdDoc;
 }
 
+export interface PitchOption {
+  id: string;
+  label: string;
+  text: string;
+}
+export interface PitchSlot {
+  id: string;
+  label: string;
+  hint?: string;
+  fixed?: boolean;
+  max?: number;
+  options: PitchOption[];
+}
+export interface PitchPreset {
+  id: string;
+  name: string;
+  description?: string;
+  /** Up to three suggested options per slot, shown as A / B / C. */
+  suggest?: Record<string, string[]>;
+  /** Default selection per slot. */
+  picks: Record<string, string[]>;
+  /** Choices for the {why} placeholder in the closing slot. */
+  why?: string[];
+  notes?: string;
+}
+export interface Pitch {
+  title: string;
+  intro?: string;
+  rules?: string[];
+  slots: PitchSlot[];
+  presets: PitchPreset[];
+}
+
 export interface PrepTrack {
   id: string;
   track: TrackJson;
@@ -29,8 +62,10 @@ export interface PrepTrack {
   questions: MdDoc['sections'];
   screens: ScreenBrief[];
   seedState?: Partial<UserState>;
+  pitch?: Pitch;
 }
 
+const pitches = import.meta.glob<Pitch>('/prep/*/pitch.json', { eager: true, import: 'default' });
 const tracks = import.meta.glob<TrackJson>('/prep/*/track.json', { eager: true, import: 'default' });
 const states = import.meta.glob<Partial<UserState>>('/prep/*/user-state.json', { eager: true, import: 'default' });
 const md = import.meta.glob<string>(['/prep/*/*.md', '/prep/*/screens/*.md'], { eager: true, query: '?raw', import: 'default' });
@@ -64,6 +99,7 @@ export const PREP_TRACKS: PrepTrack[] = Object.entries(tracks)
       questions: md[`${base}/questions.md`] != null ? parseSections(md[`${base}/questions.md`]).sections : [],
       screens,
       seedState: states[`${base}/user-state.json`],
+      pitch: pitches[`${base}/pitch.json`],
     };
   })
   .sort((a, b) => a.id.localeCompare(b.id));

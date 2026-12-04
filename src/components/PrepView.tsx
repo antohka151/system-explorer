@@ -24,6 +24,7 @@ import { type PrepTrack, type ScreenBrief, targetSeconds } from '../lib/prep';
 import { useIsMobile } from '../lib/router';
 import { cx, relTime } from '../lib/ui';
 import { Markdown } from './Markdown';
+import { PitchPage } from './PitchPage';
 
 type Section = { slug: string; title: string; body: string; meta: Record<string, string> };
 
@@ -104,7 +105,9 @@ export function PrepView({
   );
 
   let content: ReactNode;
-  if (kind === 'playbook') {
+  if (kind === 'pitch') {
+    content = track.pitch ? <PitchPage pitch={track.pitch} api={api} /> : <NotFound />;
+  } else if (kind === 'playbook') {
     content = (
       <PlaybookPage
         track={track}
@@ -221,6 +224,12 @@ function PrepNav({
 
   return (
     <nav className="flex-1 overflow-y-auto p-2">
+      {track.pitch && (
+        <>
+          {head('Your story')}
+          {row('pitch', track.pitch.title, undefined, 'tell me about yourself, per role')}
+        </>
+      )}
       {head('Read first')}
       {row('playbook', track.playbook?.title ?? 'Before every screen', undefined, 'setup, psychology, call shape')}
 
@@ -260,6 +269,11 @@ function MobilePicker({
   return (
     <div className="relative">
       <select id="prep-picker" aria-label="Jump to" className="input appearance-none pr-8 text-[13px]" value={current} onChange={(e) => onSelect(e.target.value)}>
+        {track.pitch && (
+          <optgroup label="Your story">
+            <option value="pitch">{track.pitch.title}</option>
+          </optgroup>
+        )}
         <optgroup label="Read first">
           <option value="playbook">{track.playbook?.title ?? 'Before every screen'}</option>
         </optgroup>
