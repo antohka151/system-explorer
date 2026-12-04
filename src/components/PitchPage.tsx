@@ -24,7 +24,8 @@ interface PitchState {
 
 // v2: slot options were rewritten; old saved picks would override the new defaults.
 // Answers (compensation, location…) get their own namespace so presets with the same id don't collide.
-const stateKey = (ns: string, presetId: string) => (ns === 'pitch' ? `pitch:v2:${presetId}` : `${ns}:${presetId}`);
+// Answers v2: compensation and location were rewritten with new option ids.
+const stateKey = (ns: string, presetId: string) => (ns === 'pitch' ? `pitch:v2:${presetId}` : `${ns}:v2:${presetId}`);
 
 function loadState(api: UserStateApi, ns: string, preset: PitchPreset): PitchState {
   const meta = api.state.items[stateKey(ns, preset.id)]?.meta;
