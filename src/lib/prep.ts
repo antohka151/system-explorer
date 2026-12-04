@@ -53,6 +53,8 @@ export interface Pitch {
   title: string;
   /** Spoken-length target in seconds (default 90). */
   targetSeconds?: number;
+  /** Answers: version to use when the page's version has no match here (e.g. Quant → "Band unknown"). */
+  fallbackPreset?: string;
   intro?: string;
   rules?: string[];
   slots: PitchSlot[];

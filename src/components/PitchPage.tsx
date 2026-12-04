@@ -74,7 +74,39 @@ function writeLs(key: string, v: boolean) {
   }
 }
 
-export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
+/**
+ * One page with the pitch first, then each ready answer (compensation, location…),
+ * each as finished text with its own collapsed customisation. The version picked at the
+ * top (e.g. Tripadvisor) also switches every answer that has a version with the same id.
+ */
+export function PitchPage({ pitch, answers = [], api }: { pitch: Pitch; answers?: Pitch[]; api: UserStateApi }) {
+  const [pagePreset, setPagePreset] = useState<string | undefined>(undefined);
+  return (
+    <div className="mx-auto max-w-3xl space-y-12">
+      <PitchBlock pitch={pitch} api={api} heading="Tell me about yourself" isMain onPresetChange={setPagePreset} />
+      {answers.map((a) => (
+        <PitchBlock key={a.id} pitch={a} api={api} heading={a.title} followPreset={pagePreset} />
+      ))}
+    </div>
+  );
+}
+
+function PitchBlock({
+  pitch,
+  api,
+  heading,
+  isMain,
+  followPreset,
+  onPresetChange,
+}: {
+  pitch: Pitch;
+  api: UserStateApi;
+  heading: string;
+  isMain?: boolean;
+  /** A version picked for the whole page; switch to it when this block has one with the same id. */
+  followPreset?: string;
+  onPresetChange?: (id: string) => void;
+}) {
   const ns = pitch.id ? `answer:${pitch.id}` : 'pitch';
   const target = pitch.targetSeconds ?? 90;
   const [presetId, setPresetId] = useState(() => {
@@ -89,16 +121,30 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
   const preset = pitch.presets.find((p) => p.id === presetId) ?? pitch.presets[0];
   const st = loadState(api, ns, preset);
   const [anchorsOnly, setAnchorsOnly] = useState(false);
-  const [customizing, setCustomizing] = useState(() => readLs('se:pitch-customize', false));
+  const [customizing, setCustomizing] = useState(() => readLs(`se:${ns}-customize`, false));
 
   const choosePreset = (id: string) => {
     setPresetId(id);
+    onPresetChange?.(id);
     try {
       localStorage.setItem(`se:${ns}-preset`, id);
     } catch {
       /* ignore */
     }
   };
+
+  // Tell the page which version the main pitch starts on, so answers line up on load.
+  useEffect(() => {
+    if (isMain) onPresetChange?.(presetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMain]);
+
+  useEffect(() => {
+    if (!followPreset) return;
+    const target = pitch.presets.some((p) => p.id === followPreset) ? followPreset : pitch.fallbackPreset;
+    if (target && target !== presetId && pitch.presets.some((p) => p.id === target)) choosePreset(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followPreset]);
 
   const save = (next: Partial<PitchState>) => {
     const merged = { ...st, ...next };
@@ -135,11 +181,12 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
   const tooLong = seconds > target + 5;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <section>
+      {isMain && <h1 className="mb-6 text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">{pitch.title}</h1>}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink-50 md:text-3xl">{pitch.title}</h1>
+        <h2 className={cx('font-semibold tracking-tight text-ink-50', isMain ? 'text-lg' : 'text-lg')}>{heading}</h2>
         {pitch.presets.length > 1 && (
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Pitch version">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={`${heading} version`}>
             {pitch.presets.map((p) => (
               <button
                 key={p.id}
@@ -200,7 +247,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
         className="mt-6 flex w-full items-center justify-between rounded-lg border border-ink-700 bg-ink-900/50 px-4 py-3 text-left text-sm font-medium text-ink-200 transition hover:border-ink-500"
         onClick={() => {
           setCustomizing((v) => !v);
-          writeLs('se:pitch-customize', !customizing);
+          writeLs(`se:${ns}-customize`, !customizing);
         }}
         aria-expanded={customizing}
       >
@@ -279,7 +326,7 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

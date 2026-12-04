@@ -48,7 +48,8 @@ export function PrepView({
   }, [track.screens, items]);
 
   // Default view: your pitch (the thing you read before every call).
-  const current = item ?? (track.pitch ? 'pitch' : 'playbook');
+  // Old links to a single answer now open the combined pitch page.
+  const current = item?.startsWith('answer:') ? 'pitch' : item ?? (track.pitch ? 'pitch' : 'playbook');
   const kind = current.includes(':') ? current.slice(0, current.indexOf(':')) : current;
 
   const nav = (
@@ -67,10 +68,7 @@ export function PrepView({
 
   let content: ReactNode;
   if (kind === 'pitch') {
-    content = track.pitch ? <PitchPage pitch={track.pitch} api={api} /> : <NotFound />;
-  } else if (kind === 'answer') {
-    const ans = track.answers.find((a) => `answer:${a.id}` === current);
-    content = ans ? <PitchPage key={ans.id} pitch={ans} api={api} /> : <NotFound />;
+    content = track.pitch ? <PitchPage pitch={track.pitch} answers={track.answers} api={api} /> : <NotFound />;
   } else if (kind === 'playbook') {
     content = <PlaybookPage track={track} />;
   } else if (kind === 'screen' || kind === 'custom') {
@@ -147,8 +145,7 @@ function PrepNav({
       {track.pitch && (
         <>
           {head('Your story')}
-          {row('pitch', track.pitch.title, undefined, 'tell me about yourself, per role')}
-          {track.answers.map((a) => row(`answer:${a.id}`, a.title, undefined, 'ready answer'))}
+          {row('pitch', track.pitch.title, undefined, 'about you, compensation, location')}
         </>
       )}
       {head('Read first')}
@@ -184,11 +181,6 @@ function MobilePicker({
         {track.pitch && (
           <optgroup label="Your story">
             <option value="pitch">{track.pitch.title}</option>
-            {track.answers.map((a) => (
-              <option key={a.id} value={`answer:${a.id}`}>
-                {a.title}
-              </option>
-            ))}
           </optgroup>
         )}
         <optgroup label="Read first">
