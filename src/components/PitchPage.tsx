@@ -37,6 +37,8 @@ function assemble(pitch: Pitch, picks: Picks, why: string): string[] {
 }
 
 const plain = (md: string) => md.replace(/\*\*/g, '');
+/** The chosen "what I'm looking for" phrase without its own bold, so it can be shown in italics inside slot 6. */
+const plainWhy = (md: string) => md.replace(/\*\*/g, '');
 const anchorsOf = (md: string) => [...md.matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
 
 export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
@@ -103,12 +105,14 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
             </div>
           )}
           {pitch.slots.map((slot) => (
-            <SlotPicker key={slot.id} slot={slot} preset={preset} picks={picks[slot.id] ?? []} onToggle={(id) => toggle(slot, id)} />
+            <SlotPicker key={slot.id} slot={slot} preset={preset} picks={picks[slot.id] ?? []} whyText={whyText} onToggle={(id) => toggle(slot, id)} />
           ))}
           {preset.why && preset.why.length > 0 && (
             <section>
-              <h3 className="text-sm font-semibold text-ink-100">Why this kind of role</h3>
-              <p className="mt-0.5 text-xs text-ink-500">Fills the end of slot 6. Pick the one that's most true for you, or tell Claude your own words.</p>
+              <h3 className="text-sm font-semibold text-ink-100">6 · What I'm looking for</h3>
+              <p className="mt-0.5 text-xs text-ink-500">
+                Completes "…and I'm looking for ___" at the end of your pitch. Pick the one that's most true for you, or tell Claude your own words.
+              </p>
               <div className="mt-2 space-y-1.5">
                 {preset.why.map((w, i) => (
                   <OptionCard key={i} letter={LETTERS[i]} active={i === why} label="" text={w} onClick={() => save(picks, i)} />
@@ -177,7 +181,19 @@ export function PitchPage({ pitch, api }: { pitch: Pitch; api: UserStateApi }) {
   );
 }
 
-function SlotPicker({ slot, preset, picks, onToggle }: { slot: PitchSlot; preset: PitchPreset; picks: string[]; onToggle: (id: string) => void }) {
+function SlotPicker({
+  slot,
+  preset,
+  picks,
+  whyText,
+  onToggle,
+}: {
+  slot: PitchSlot;
+  preset: PitchPreset;
+  picks: string[];
+  whyText: string;
+  onToggle: (id: string) => void;
+}) {
   const suggested = preset.suggest?.[slot.id];
   // In a preset with suggestions, show its A/B/C first, the rest after.
   const ordered = suggested ? [...suggested.map((id) => slot.options.find((o) => o.id === id)!).filter(Boolean), ...slot.options.filter((o) => !suggested.includes(o.id))] : slot.options;
@@ -203,7 +219,7 @@ function SlotPicker({ slot, preset, picks, onToggle }: { slot: PitchSlot; preset
                 muted={!!suggested && idx < 0}
                 active={picks.includes(o.id)}
                 label={o.label}
-                text={o.text.replace('{why}', '[why]')}
+                text={o.text.replace('{why}', `*${plainWhy(whyText)}*`)}
                 onClick={() => onToggle(o.id)}
               />
             );
